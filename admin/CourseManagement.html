@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Course Management - ITE Curriculum</title>
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 p-6 min-h-screen relative">
+
+  <!-- In-App Notification Toast (Replaces browser popup messages) -->
+  <div id="toastNotification" class="fixed top-6 right-6 z-50 transform translate-y-[-200%] opacity-0 transition-all duration-300 ease-in-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+    <span id="toastIcon" class="text-emerald-400 font-bold">&#10003;</span>
+    <span id="toastMessage" class="text-sm font-medium">Action successful!</span>
+  </div>
+
+  <div class="max-w-7xl mx-auto">
+    <!-- Header Section -->
+    <div class="flex justify-between items-center mb-8 bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">RUPP ITE Academic Curriculum</h1>
+        <p class="text-slate-500 text-sm mt-1">Information Technology Engineering Course Catalog & Structure</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="window.location.href='index.html'" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">
+          &larr; Back to Admin Panel
+        </button>
+        <button onclick="openAddModal()" class="bg-blue-800 hover:bg-blue-900 text-white px-4.5 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm flex items-center gap-2">
+          <span>+ Add New Course</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Course Sections Wrapper -->
+    <div id="course-sections-wrapper" class="space-y-6"></div>
+  </div>
+
+  <!-- CRUD Modal Form -->
+  <div id="courseModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 overflow-hidden transform transition-all">
+      <div class="flex justify-between items-center mb-5 pb-3 border-b border-slate-100">
+        <h3 id="modalTitle" class="text-xl font-bold text-slate-900">Add Course</h3>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+      </div>
+      
+      <form id="courseForm" onsubmit="handleFormSubmit(event)">
+        <input type="hidden" id="originalCourseId">
+        
+        <div class="mb-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="semesterSelect">Academic Semester</label>
+          <select id="semesterSelect" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 bg-white font-medium shadow-2xs" required>
+            <option value="year1SemesterI">Year 1 - Semester I</option>
+            <option value="year1SemesterII">Year 1 - Semester II</option>
+            <option value="year2SemesterI">Year 2 - Semester I</option>
+            <option value="year2SemesterII">Year 2 - Semester II</option>
+            <option value="year3SemesterI">Year 3 - Semester I</option>
+            <option value="year3SemesterII">Year 3 - Semester II</option>
+            <option value="year4SemesterI">Year 4 - Semester I</option>
+            <option value="year4SemesterII">Year 4 - Semester II</option>
+          </select>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="courseId">Course ID</label>
+          <input type="text" id="courseId" placeholder="e.g. ITE-301" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 shadow-2xs" required>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="courseName">Course Name</label>
+          <input type="text" id="courseName" placeholder="e.g. Software Engineering" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 shadow-2xs" required>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="credit">Credit Hours</label>
+          <input type="number" step="0.5" id="credit" value="3.0" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 shadow-2xs" required>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="lectureHours">Lecture Hours</label>
+            <input type="number" step="0.5" id="lectureHours" value="1.5" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 shadow-2xs" required>
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="labHours">Lab Hours</label>
+            <input type="number" step="0.5" id="labHours" value="2" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 shadow-2xs" required>
+          </div>
+        </div>
+
+        <!-- Instructor Assignment Dropdown -->
+        <div class="mb-6">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1" for="instructorId">Assigned Instructor</label>
+          <select id="instructorId" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-blue-600 bg-white font-medium shadow-2xs" required>
+            <!-- Populated dynamically via JS -->
+          </select>
+        </div>
+
+        <div class="flex justify-end space-x-3 pt-3 border-t border-slate-100">
+          <button type="button" onclick="closeModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4.5 py-2.5 rounded-xl font-semibold text-sm transition">Cancel</button>
+          <button type="submit" class="bg-blue-800 hover:bg-blue-900 text-white px-4.5 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition">Save Course</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom In-App Confirmation Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center transform transition-all">
+      <div class="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4 text-xl font-bold">&#9888;</div>
+      <h3 class="text-lg font-bold text-slate-900 mb-2">Delete Course</h3>
+      <p class="text-sm text-slate-500 mb-6">Are you sure you want to delete this course? This action cannot be undone.</p>
+      <div class="flex space-x-3">
+        <button id="cancelDeleteBtn" type="button" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 rounded-xl font-semibold text-sm transition">Cancel</button>
+        <button id="confirmDeleteBtn" type="button" class="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl font-semibold text-sm transition shadow-sm">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Include shared database/logic script -->
+  <script src="shared-db.js"></script>
+  <script>
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toastNotification');
+      const msg = document.getElementById('toastMessage');
+      const icon = document.getElementById('toastIcon');
+
+      msg.innerText = message;
+      icon.innerHTML = isError ? '&#9888;' : '&#10003;';
+      icon.className = isError ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold';
+
+      toast.classList.remove('translate-y-[-200%]', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-[-200%]', 'opacity-0');
+      }, 3000);
+    }
+
+    function populateInstructorDropdown(selectedTeacherId = '') {
+      const db = typeof getDB === 'function' ? getDB() : { teachers: [] };
+      const select = document.getElementById('instructorId');
+      select.innerHTML = '<option value="">-- Select Instructor --</option>';
+
+      (db.teachers || []).forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.innerText = `${t.firstName} ${t.lastName} (${t.khmerName || t.roleOfCourse || t.id})`;
+        if (t.id === selectedTeacherId) {
+          opt.selected = true;
+        }
+        select.appendChild(opt);
+      });
+    }
+
+    function renderCourseTables() {
+      const db = typeof getDB === 'function' ? getDB() : { courses: {}, teachers: [] };
+      const wrapper = document.getElementById('course-sections-wrapper');
+      wrapper.innerHTML = '';
+
+      // Create a lookup map for teachers
+      const teacherMap = {};
+      (db.teachers || []).forEach(t => {
+        teacherMap[t.id] = `${t.firstName} ${t.lastName}`;
+      });
+
+      const sections = [
+        { key: 'year1SemesterI', title: 'Year 1 - Semester I' },
+        { key: 'year1SemesterII', title: 'Year 1 - Semester II' },
+        { key: 'year2SemesterI', title: 'Year 2 - Semester I' },
+        { key: 'year2SemesterII', title: 'Year 2 - Semester II' },
+        { key: 'year3SemesterI', title: 'Year 3 - Semester I' },
+        { key: 'year3SemesterII', title: 'Year 3 - Semester II' },
+        { key: 'year4SemesterI', title: 'Year 4 - Semester I' },
+        { key: 'year4SemesterII', title: 'Year 4 - Semester II' }
+      ];
+
+      sections.forEach(sec => {
+        const courses = (db.courses && db.courses[sec.key]) || [];
+
+        const container = document.createElement('div');
+        container.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6';
+
+        let html = `
+          <div class="bg-slate-100/75 px-6 py-4 border-b border-slate-200 flex justify-between items-center">
+            <h2 class="text-base font-bold text-slate-800">${sec.title}</h2>
+            <span class="text-xs font-semibold px-2.5 py-1 bg-slate-200/80 rounded-lg text-slate-600">${courses.length} Courses</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-blue-900 text-white text-xs uppercase tracking-wider font-semibold">
+                  <th class="py-3 px-6">Course ID</th>
+                  <th class="py-3 px-6">Course Name</th>
+                  <th class="py-3 px-6">Credit</th>
+                  <th class="py-3 px-6">Lecture / Lab</th>
+                  <th class="py-3 px-6">Instructor</th>
+                  <th class="py-3 px-6 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-sm">
+        `;
+
+        if (courses.length === 0) {
+          html += `<tr><td colspan="6" class="py-6 text-center text-slate-400 text-sm">No courses found in this semester</td></tr>`;
+        } else {
+          courses.forEach(c => {
+            const instructorName = teacherMap[c.instructorId] || '<span class="text-amber-600 italic">Unassigned</span>';
+            html += `
+              <tr class="hover:bg-slate-50/80 transition">
+                <td class="py-3.5 px-6 font-semibold text-slate-900">${c.courseId}</td>
+                <td class="py-3.5 px-6 text-slate-700 font-medium">${c.courseName}</td>
+                <td class="py-3.5 px-6 text-slate-600">${c.credit}</td>
+                <td class="py-3.5 px-6 text-slate-600">${c.lectureHours}h / ${c.labHours}h</td>
+                <td class="py-3.5 px-6 text-slate-700 font-medium">${instructorName}</td>
+                <td class="py-3.5 px-6 text-right space-x-2">
+                  <button type="button" onclick="openEditModal('${sec.key}', '${c.courseId}')" class="bg-amber-500 hover:bg-amber-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-2xs">Edit</button>
+                  <button type="button" onclick="deleteCourse('${sec.key}', '${c.courseId}')" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition shadow-2xs">Delete</button>
+                </td>
+              </tr>
+            `;
+          });
+        }
+
+        html += `</tbody></table></div>`;
+        container.innerHTML = html;
+        wrapper.appendChild(container);
+      });
+    }
+
+    function openAddModal() {
+      document.getElementById('modalTitle').innerText = 'Add New Course';
+      document.getElementById('courseForm').reset();
+      document.getElementById('originalCourseId').value = '';
+      document.getElementById('courseId').disabled = false;
+      populateInstructorDropdown('');
+      document.getElementById('courseModal').classList.remove('hidden');
+    }
+
+    function openEditModal(semesterKey, courseId) {
+      const db = typeof getDB === 'function' ? getDB() : { courses: {} };
+      const course = db.courses && db.courses[semesterKey] ? db.courses[semesterKey].find(c => c.courseId === courseId) : null;
+      if (!course) return;
+
+      document.getElementById('modalTitle').innerText = 'Edit Course';
+      document.getElementById('semesterSelect').value = semesterKey;
+      document.getElementById('courseId').value = course.courseId;
+      document.getElementById('originalCourseId').value = course.courseId;
+      document.getElementById('courseName').value = course.courseName;
+      document.getElementById('credit').value = course.credit !== undefined ? course.credit : 3.0;
+      document.getElementById('lectureHours').value = course.lectureHours !== undefined ? course.lectureHours : 1.5;
+      document.getElementById('labHours').value = course.labHours !== undefined ? course.labHours : 2.0;
+      
+      populateInstructorDropdown(course.instructorId || '');
+      
+      document.getElementById('courseModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('courseModal').classList.add('hidden');
+    }
+
+    function handleFormSubmit(event) {
+      event.preventDefault();
+      const db = typeof getDB === 'function' ? getDB() : { courses: {} };
+      const targetSemester = document.getElementById('semesterSelect').value;
+      const originalId = document.getElementById('originalCourseId').value;
+
+      const updatedCourseData = {
+        courseId: document.getElementById('courseId').value.trim(),
+        courseName: document.getElementById('courseName').value.trim(),
+        credit: parseFloat(document.getElementById('credit').value) || 0,
+        lectureHours: parseFloat(document.getElementById('lectureHours').value) || 0,
+        labHours: parseFloat(document.getElementById('labHours').value) || 0,
+        instructorId: document.getElementById('instructorId').value.trim()
+      };
+
+      if (!db.courses) db.courses = {};
+      
+      if (originalId) {
+        for (let sem in db.courses) {
+          if (Array.isArray(db.courses[sem])) {
+            db.courses[sem] = db.courses[sem].filter(c => c.courseId !== originalId);
+          }
+        }
+      }
+
+      if (!db.courses[targetSemester]) {
+        db.courses[targetSemester] = [];
+      }
+
+      db.courses[targetSemester].push(updatedCourseData);
+
+      if (typeof saveDB === 'function') {
+        saveDB(db);
+      } else {
+        window.db = db;
+      }
+      
+      renderCourseTables();
+      closeModal();
+      showToast(originalId ? 'Course updated successfully!' : 'New course added successfully!');
+    }
+
+    function deleteCourse(semesterKey, courseId) {
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmBtn = document.getElementById('confirmDeleteBtn');
+      const cancelBtn = document.getElementById('cancelDeleteBtn');
+
+      confirmModal.classList.remove('hidden');
+
+      const newConfirmBtn = confirmBtn.cloneNode(true);
+      const newCancelBtn = cancelBtn.cloneNode(true);
+      confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+      cancelBtn.parentNode.replaceChild(newCancelBtn, cancelBtn);
+
+      newConfirmBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+        const db = typeof getDB === 'function' ? getDB() : { courses: {} };
+        if (db.courses && db.courses[semesterKey]) {
+          db.courses[semesterKey] = db.courses[semesterKey].filter(c => c.courseId !== courseId);
+          if (typeof saveDB === 'function') {
+            saveDB(db);
+          } else {
+            window.db = db;
+          }
+          renderCourseTables();
+          showToast('Course deleted successfully!');
+        }
+      });
+
+      newCancelBtn.addEventListener('click', () => {
+        confirmModal.classList.add('hidden');
+      });
+    }
+
+    window.onload = renderCourseTables;
+  </script>
+
+</body>
+</html>

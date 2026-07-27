@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grade Submission - RUPP ITE SMS</title>
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+  <div id="app" class="flex h-screen overflow-hidden">
+    
+    <!-- Sidebar -->
+    <aside class="w-64 bg-indigo-900 text-white hidden md:flex md:shrink-0 flex-col">
+      <div class="p-4 text-2xl font-bold tracking-wider border-b border-indigo-800 flex items-center space-x-2">
+        <i class="fa-solid fa-graduation-cap"></i>
+        <span>RUPP ITE SMS</span>
+      </div>
+      <nav class="flex-1 p-4 space-y-2">
+        <a href="dashboard.html" class="flex items-center space-x-3 py-2.5 px-4 rounded hover:bg-indigo-800 transition">
+          <i class="fa-solid fa-house"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="grades.html" class="flex items-center space-x-3 py-2.5 px-4 rounded bg-indigo-800 text-white font-semibold">
+          <i class="fa-solid fa-pen-to-square"></i>
+          <span>Grade Submission</span>
+        </a>
+      </nav>
+      <div class="p-4 border-t border-indigo-800">
+        <button onclick="logout()" class="w-full flex items-center justify-center space-x-2 bg-red-600 hover:bg-red-700 py-2 rounded text-white transition cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col overflow-y-auto">
+      
+      <!-- Top Navbar -->
+      <header class="bg-white shadow p-4 flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+          <a href="index.html" class="text-indigo-600 hover:text-indigo-800 font-medium text-sm md:hidden">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Dashboard
+          </a>
+          <span class="text-xl font-semibold text-gray-800"> Student Score Entry & Grading</span>
+        </div>
+        <div class="flex items-center space-x-4">
+          <span id="teacherNameDisplay" class="text-gray-700 font-medium">Loading Teacher...</span>
+          <div class="h-10 w-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold" id="teacherAvatar">
+            T
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Body -->
+      <main class="p-6 space-y-6">
+        
+        <!-- Controls & Filters Section -->
+        <div class="bg-white p-6 rounded-lg shadow space-y-4">
+          <h2 class="text-lg font-bold text-gray-800 border-b pb-2 flex items-center">
+            <i class="fa-solid fa-filter text-indigo-600 mr-2"></i> Select Class & Course to Grade
+          </h2>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Assigned Section / Class</label>
+              <select id="selectSection" onchange="loadStudentsForGrading()" class="w-full p-2.5 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <!-- Dynamic Options -->
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-semibold text-gray-700 mb-1">Subject / Course</label>
+              <select id="selectCourse" onchange="loadStudentsForGrading()" class="w-full p-2.5 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <!-- Dynamic Options -->
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button onclick="saveAllGrades()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg shadow transition cursor-pointer flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-floppy-disk"></i>
+                <span>Save All Scores</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Score Table -->
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+          <div class="p-5 border-b border-gray-200 flex justify-between items-center bg-indigo-900 text-white">
+            <div>
+              <h3 class="text-lg font-bold">បញ្ជីពិន្ទុ - Student Score Sheet</h3>
+              <p id="tableSubtitle" class="text-xs text-indigo-200">Select class and course above to start grading.</p>
+            </div>
+            <span class="bg-indigo-800 text-xs px-3 py-1 rounded-full font-semibold uppercase">Max: 100 Marks</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-100 text-gray-700 uppercase text-xs border-b">
+                  <th class="py-3 px-4 w-12">#</th>
+                  <th class="py-3 px-4 w-28">Student ID</th>
+                  <th class="py-3 px-4">Student Name</th>
+                  <th class="py-3 px-3 text-center w-28">Att. / Quiz (10%)</th>
+                  <th class="py-3 px-3 text-center w-28">Homework (20%)</th>
+                  <th class="py-3 px-3 text-center w-28">Midterm (30%)</th>
+                  <th class="py-3 px-3 text-center w-28">Final Exam (40%)</th>
+                  <th class="py-3 px-4 text-center w-24">Total (100)</th>
+                  <th class="py-3 px-4 text-center w-20">Grade</th>
+                </tr>
+              </thead>
+              <tbody id="studentGradingBody" class="divide-y divide-gray-200 text-sm">
+                <!-- Populated dynamically via JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Include DB script -->
+  <script src="database.js"></script>
+  <script>
+    let currentTeacherId = "T-101";
+
+    document.addEventListener("DOMContentLoaded", function() {
+      currentTeacherId = localStorage.getItem("activeTeacherId") || "T-101";
+
+      if (typeof window.getTeacherDetailedSchedule !== "function") {
+        alert("database.js file missing or not loaded correctly!");
+        return;
+      }
+
+      const teacher = window.getTeacherDetailedSchedule(currentTeacherId);
+      if (!teacher) return;
+
+      // Populate Header
+      document.getElementById("teacherNameDisplay").innerText = `${teacher.firstName} ${teacher.lastName} (${teacher.id})`;
+      document.getElementById("teacherAvatar").innerText = teacher.firstName.charAt(0);
+
+      // Populate Dropdowns
+      const sectionSelect = document.getElementById("selectSection");
+      const courseSelect = document.getElementById("selectCourse");
+
+      sectionSelect.innerHTML = teacher.teachingAssignments.map(a => 
+        `<option value="${a.sectionCode}">${a.sectionCode} (Year ${a.year}, Sem ${a.semester})</option>`
+      ).join("");
+
+      // Collect all courses taught
+      let courseOptions = [];
+      teacher.teachingAssignments.forEach(a => {
+        a.courses.forEach(c => {
+          if (!courseOptions.find(opt => opt.code === c.code)) {
+            courseOptions.push(c);
+          }
+        });
+      });
+
+      courseSelect.innerHTML = courseOptions.map(c => 
+        `<option value="${c.code}">${c.code} - ${c.name}</option>`
+      ).join("");
+
+      // Initial load
+      loadStudentsForGrading();
+    });
+
+    function loadStudentsForGrading() {
+      const sectionCode = document.getElementById("selectSection").value;
+      const courseCode = document.getElementById("selectCourse").value;
+      const tbody = document.getElementById("studentGradingBody");
+
+      if (!sectionCode) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-500">No classes assigned.</td></tr>`;
+        return;
+      }
+
+      const db = window.getDB();
+      const students = (db.students || []).filter(s => s.classCode === sectionCode);
+      const existingGrades = db.grades || [];
+
+      document.getElementById("tableSubtitle").textContent = `Class Section: ${sectionCode} | Course: ${courseCode} | Total Students: ${students.length}`;
+
+      if (students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-400">No students registered in section ${sectionCode}.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = students.map((s, index) => {
+        // Find saved grade record if present
+        const saved = existingGrades.find(g => g.studentId === s.id && g.courseCode === courseCode) || {};
+        
+        const att = saved.attendance ?? 10;
+        const hw = saved.homework ?? 20;
+        const mid = saved.midterm ?? 25;
+        const fin = saved.finalExam ?? 35;
+        const total = att + hw + mid + fin;
+        const letter = calculateLetter(total);
+
+        return `
+          <tr class="hover:bg-gray-50 transition" data-student-id="${s.id}">
+            <td class="py-3 px-4 font-bold text-gray-500">${index + 1}</td>
+            <td class="py-3 px-4 font-semibold text-indigo-900">${s.id}</td>
+            <td class="py-3 px-4">
+              <div class="font-bold text-gray-800">${s.khmerName || ''}</div>
+              <div class="text-xs text-gray-500">${s.firstName || ''} ${s.lastName || ''}</div>
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="10" value="${att}" oninput="calculateRow(this)" class="score-att w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="20" value="${hw}" oninput="calculateRow(this)" class="score-hw w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="30" value="${mid}" oninput="calculateRow(this)" class="score-mid w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="40" value="${fin}" oninput="calculateRow(this)" class="score-fin w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
+            </td>
+            <td class="py-3 px-4 text-center font-bold text-indigo-700 score-total text-base">${total}</td>
+            <td class="py-3 px-4 text-center font-extrabold score-grade">${letterHtml(letter)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function calculateRow(inputElement) {
+      const row = inputElement.closest("tr");
+      const att = parseFloat(row.querySelector(".score-att").value) || 0;
+      const hw = parseFloat(row.querySelector(".score-hw").value) || 0;
+      const mid = parseFloat(row.querySelector(".score-mid").value) || 0;
+      const fin = parseFloat(row.querySelector(".score-fin").value) || 0;
+
+      const total = att + hw + mid + fin;
+      const letter = calculateLetter(total);
+
+      row.querySelector(".score-total").textContent = total;
+      row.querySelector(".score-grade").innerHTML = letterHtml(letter);
+    }
+
+    function calculateLetter(score) {
+      if (score >= 85) return 'A';
+      if (score >= 80) return 'B+';
+      if (score >= 70) return 'B';
+      if (score >= 65) return 'C+';
+      if (score >= 50) return 'C';
+      return 'F';
+    }
+
+    function letterHtml(letter) {
+      if (letter === 'A' || letter === 'B+') return `<span class="text-green-600">${letter}</span>`;
+      if (letter === 'B' || letter === 'C+') return `<span class="text-blue-600">${letter}</span>`;
+      if (letter === 'C') return `<span class="text-yellow-600">${letter}</span>`;
+      return `<span class="text-red-600">${letter}</span>`;
+    }
+
+    function saveAllGrades() {
+      const sectionCode = document.getElementById("selectSection").value;
+      const courseCode = document.getElementById("selectCourse").value;
+
+      if (!sectionCode || !courseCode) {
+        alert("Please select both class section and course before saving.");
+        return;
+      }
+
+      const db = window.getDB();
+      if (!db.grades) db.grades = [];
+
+      const rows = document.querySelectorAll("#studentGradingBody tr[data-student-id]");
+      
+      rows.forEach(row => {
+        const studentId = row.getAttribute("data-student-id");
+        const att = parseFloat(row.querySelector(".score-att").value) || 0;
+        const hw = parseFloat(row.querySelector(".score-hw").value) || 0;
+        const mid = parseFloat(row.querySelector(".score-mid").value) || 0;
+        const fin = parseFloat(row.querySelector(".score-fin").value) || 0;
+        const total = att + hw + mid + fin;
+        const gradeLetter = calculateLetter(total);
+
+        // Update or insert into db.grades
+        const existingIdx = db.grades.findIndex(g => g.studentId === studentId && g.courseCode === courseCode);
+        const gradeObj = {
+          studentId,
+          sectionCode,
+          courseCode,
+          teacherId: currentTeacherId,
+          attendance: att,
+          homework: hw,
+          midterm: mid,
+          finalExam: fin,
+          totalScore: total,
+          gradeLetter,
+          updatedAt: new Date().toISOString()
+        };
+
+        if (existingIdx >= 0) {
+          db.grades[existingIdx] = gradeObj;
+        } else {
+          db.grades.push(gradeObj);
+        }
+      });
+
+      window.saveDB(db);
+      alert(`Scores for ${rows.length} students saved successfully!`);
+    }
+
+    function logout() {
+      localStorage.removeItem("activeTeacherId");
+      window.location.href = "index.html";
+    }
+  </script>
+</body>
+</html>

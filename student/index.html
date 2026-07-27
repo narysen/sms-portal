@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Portal - RUPP ITE SMS</title>
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+  <div id="app" class="flex h-screen overflow-hidden">
+    
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-900 text-white hidden md:flex md:shrink-0 flex-col justify-between">
+      <div>
+        <div class="p-4 text-2xl font-bold tracking-wider border-b border-slate-800 flex items-center space-x-2">
+          <i class="fa-solid fa-user-graduate text-teal-400"></i>
+          <span>Student Portal</span>
+        </div>
+        <nav class="p-4 space-y-2">
+          <a href="index.html" class="flex items-center space-x-3 py-2.5 px-4 rounded bg-slate-800 text-white font-semibold">
+            <i class="fa-solid fa-house"></i>
+            <span>My Dashboard</span>
+          </a>
+          <a href="student-grades.html" class="flex items-center space-x-3 py-2.5 px-4 rounded hover:bg-slate-800 transition cursor-pointer">
+            <i class="fa-solid fa-chart-line"></i>
+            <span>My Grades & Scores</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Logout Button in Sidebar Footer -->
+      <div class="p-4 border-t border-slate-800">
+        <button onclick="logoutStudent()" class="w-full flex items-center justify-center space-x-2 bg-red-600 hover:bg-red-700 py-2 rounded text-white transition cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col overflow-y-auto">
+      
+      <!-- Top Navbar -->
+      <header class="bg-white shadow p-4 flex justify-between items-center">
+        <div class="flex items-center space-x-3">
+          <span class="text-xl font-semibold text-gray-800">RUPP ITE Student Portal</span>
+        </div>
+        <div class="flex items-center space-x-4">
+          <span id="studentNameDisplay" class="text-gray-700 font-medium">Loading Student...</span>
+          <div id="topNavbarAvatar" class="h-10 w-10 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold overflow-hidden shadow">
+            <span id="avatarLetter">SN</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dashboard Body -->
+      <main class="p-6 space-y-6">
+        
+        <!-- Welcome Banner -->
+        <div class="bg-teal-700 text-white p-6 rounded-lg shadow-md flex justify-between items-center">
+          <div>
+            <h1 id="welcomeTitle" class="text-2xl font-bold">Welcome, Student!</h1>
+            <p class="text-teal-100 mt-1">Review your enrollment status, profile details, and semester academic performance below.</p>
+          </div>
+          <div class="hidden lg:block text-right">
+            <span class="bg-teal-900 text-xs px-3 py-1 rounded-full uppercase tracking-wider font-semibold">Academic Year 2025-2026</span>
+          </div>
+        </div>
+
+        <!-- Enrollment Status Alert Banner -->
+        <div id="enrollmentAlertCard" class="p-4 rounded-lg shadow flex items-center space-x-4 border-l-4">
+          <div id="enrollmentIcon" class="text-2xl"></div>
+          <div>
+            <h4 id="enrollmentTitle" class="font-bold text-gray-800">Checking Enrollment Status...</h4>
+            <p id="enrollmentDesc" class="text-sm text-gray-600">Please wait while we verify your academic placement record.</p>
+          </div>
+        </div>
+
+        <!-- Student Profile Summary Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div class="bg-white p-5 rounded-lg shadow border-l-4 border-teal-500">
+            <p class="text-xs text-gray-500 font-medium uppercase">Student ID</p>
+            <h3 id="profileId" class="text-lg font-bold text-gray-800 mt-1">-</h3>
+          </div>
+          <div class="bg-white p-5 rounded-lg shadow border-l-4 border-indigo-500">
+            <p class="text-xs text-gray-500 font-medium uppercase">Class Section</p>
+            <h3 id="profileClass" class="text-lg font-bold text-indigo-700 mt-1">-</h3>
+          </div>
+          <div class="bg-white p-5 rounded-lg shadow border-l-4 border-amber-500">
+            <p class="text-xs text-gray-500 font-medium uppercase">Shift / Time</p>
+            <h3 id="profileShift" class="text-lg font-bold text-gray-800 mt-1">-</h3>
+          </div>
+        </div>
+
+        <!-- Personal Information & Photo Section -->
+        <div class="bg-white rounded-lg shadow overflow-hidden p-6">
+          <h3 class="text-lg font-bold text-gray-800 border-b pb-3 mb-4"><i class="fa-solid fa-id-card mr-2 text-teal-600"></i>Personal Information & Profile Photo</h3>
+          <div class="flex flex-col md:flex-row items-center md:items-start gap-8">
+            
+            <!-- Photo Upload Box -->
+            <div class="flex flex-col items-center space-y-3">
+              <div id="profileImageContainer" class="w-32 h-32 rounded-full bg-teal-100 border-4 border-teal-600 flex items-center justify-center overflow-hidden shadow-inner text-3xl font-bold text-teal-800">
+                <span id="photoPlaceholder">SN</span>
+              </div>
+              <label class="bg-teal-600 hover:bg-teal-700 text-white text-xs px-4 py-2 rounded shadow cursor-pointer transition">
+                <i class="fa-solid fa-camera mr-1"></i> Upload Photo
+                <input type="file" id="photoUploadInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+              </label>
+            </div>
+
+            <!-- Details List Grid -->
+            <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm w-full">
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Khmer Name</span>
+                <span id="infoKhmerName" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Latin Name (First & Last)</span>
+                <span id="infoLatinName" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Gender</span>
+                <span id="infoGender" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Phone Number</span>
+                <span id="infoPhone" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Email Address</span>
+                <span id="infoEmail" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+              <div class="bg-gray-50 p-3 rounded border">
+                <span class="text-gray-500 block text-xs uppercase font-semibold">Current Address</span>
+                <span id="infoAddress" class="font-medium text-gray-800 text-base">-</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Academic Grades & Performance Section -->
+        <div id="grades-section" class="bg-white rounded-lg shadow overflow-hidden p-6">
+          <div class="flex justify-between items-center border-b pb-3 mb-4">
+            <h3 class="text-lg font-bold text-gray-800"><i class="fa-solid fa-chart-line mr-2 text-teal-600"></i>Semester Grade Evaluation</h3>
+            <span class="text-xs text-gray-500 font-semibold uppercase">Cumulative Performance</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-gray-50 text-gray-500 uppercase text-[11px] border-b">
+                  <th class="p-3">Course ID</th>
+                  <th class="p-3">Course Name</th>
+                  <th class="p-3">Credits</th>
+                  <th class="p-3">Raw Score</th>
+                  <th class="p-3">Grade Letter</th>
+                  <th class="p-3">Status</th>
+                </tr>
+              </thead>
+              <tbody id="studentGradesBody">
+                <!-- Dynamically injected via script -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Include database.js script -->
+  <script src="/admin/shared-db.js"></script>
+  <script>
+    let activeStudentId = "";
+
+    document.addEventListener("DOMContentLoaded", function() {
+      activeStudentId = localStorage.getItem("activeStudentId");
+      const db = window.getDB();
+
+      if (!activeStudentId && db.students && db.students.length > 0) {
+        activeStudentId = db.students[0].id;
+        localStorage.setItem("activeStudentId", activeStudentId);
+      }
+
+      const student = (db.students || []).find(s => s.id === activeStudentId);
+      if (!student) {
+        alert("Student profile not found.");
+        return;
+      }
+
+      // Find class section details
+      const classInfo = (db.classes || []).find(c => c.sectionCode === student.classCode) || {};
+
+      // Populate Header & Profile Banner
+      const displayName = student.khmerName || `${student.firstName} ${student.lastName}`;
+      document.getElementById("studentNameDisplay").innerText = `${displayName} (${student.id})`;
+      document.getElementById("welcomeTitle").innerText = `Welcome, ${displayName}!`;
+
+      // Load Saved Profile Photo if exists in LocalStorage
+      const savedPhoto = localStorage.getItem(`student_photo_${activeStudentId}`);
+      const container = document.getElementById("profileImageContainer");
+      const navbarAvatar = document.getElementById("topNavbarAvatar");
+
+      if (savedPhoto) {
+        container.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+        navbarAvatar.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+      } else {
+        const firstLetter = (student.khmerName || student.firstName || "S").charAt(0);
+        document.getElementById("photoPlaceholder").innerText = firstLetter;
+        document.getElementById("avatarLetter").innerText = firstLetter;
+      }
+
+      // Check Enrollment Status
+      const alertCard = document.getElementById("enrollmentAlertCard");
+      const iconEl = document.getElementById("enrollmentIcon");
+      const titleEl = document.getElementById("enrollmentTitle");
+      const descEl = document.getElementById("enrollmentDesc");
+
+      if (student.classCode && student.classCode.trim() !== "") {
+        alertCard.className = "bg-green-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-green-500";
+        iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-green-600"></i>`;
+        titleEl.textContent = `Official Enrollment Status: Enrolled`;
+        titleEl.className = "font-bold text-green-900";
+        descEl.textContent = `You are successfully assigned to class section ${student.classCode}.`;
+        descEl.className = "text-sm text-green-700";
+      } else {
+        alertCard.className = "bg-amber-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-amber-500";
+        iconEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>`;
+        titleEl.textContent = `Official Enrollment Status: Not Enrolled / Unassigned`;
+        titleEl.className = "font-bold text-amber-900";
+        descEl.textContent = `You have not been assigned to a class section yet. Please contact the administration office.`;
+        descEl.className = "text-sm text-amber-700";
+      }
+
+      // Populate Top Metrics Grid
+      document.getElementById("profileId").innerText = student.id;
+      document.getElementById("profileClass").innerText = student.classCode || "Unassigned";
+      document.getElementById("profileShift").innerText = classInfo.shift || "N/A";
+
+      // Populate Personal Information Box
+      document.getElementById("infoKhmerName").innerText = student.khmerName || '-';
+      document.getElementById("infoLatinName").innerText = `${student.firstName || ''} ${student.lastName || ''}`;
+      document.getElementById("infoGender").innerText = student.gender || '-';
+      document.getElementById("infoPhone").innerText = student.phone || '-';
+      document.getElementById("infoEmail").innerText = student.email || `${student.id.toLowerCase()}@student.rupp.edu.kh`;
+      document.getElementById("infoAddress").innerText = student.currentAddress || '-';
+
+      // Populate Grades Section
+      const gradesBody = document.getElementById("studentGradesBody");
+      const allGrades = (db.grades || []).filter(g => g.studentId === student.id);
+      const allCourses = typeof window.getAllCoursesFlat === 'function' ? window.getAllCoursesFlat(db) : [];
+
+      if (allGrades.length === 0) {
+        gradesBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No grades posted yet for your account.</td></tr>`;
+        return;
+      }
+
+      gradesBody.innerHTML = allGrades.map(g => {
+        const course = allCourses.find(c => c.courseId === g.courseId) || { courseName: "General Subject", credit: 3.0 };
+        const score = g.score || 0;
+        
+        let letter = 'F';
+        if (score >= 85) letter = 'A';
+        else if (score >= 80) letter = 'B+';
+        else if (score >= 70) letter = 'B';
+        else if (score >= 65) letter = 'C+';
+        else if (score >= 50) letter = 'C';
+
+        return `
+          <tr class="border-b hover:bg-gray-50">
+            <td class="p-3 font-mono font-bold text-teal-700">${g.courseId}</td>
+            <td class="p-3 font-medium text-gray-800">${course.courseName}</td>
+            <td class="p-3 text-gray-600">${course.credit} Credits</td>
+            <td class="p-3 font-bold text-gray-900">${score}</td>
+            <td class="p-3 font-bold">${gradeLetterHtml(letter)}</td>
+            <td class="p-3"><span class="px-2.5 py-1 bg-green-50 text-green-700 text-xs font-semibold rounded-full">${g.status || 'Verified'}</span></td>
+          </tr>
+        `;
+      }).join('');
+    });
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Image = e.target.result;
+        localStorage.setItem(`student_photo_${activeStudentId}`, base64Image);
+
+        document.getElementById("profileImageContainer").innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
+        document.getElementById("topNavbarAvatar").innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function gradeLetterHtml(letter) {
+      if (letter === 'A' || letter === 'B+') return `<span class="text-green-600">${letter}</span>`;
+      if (letter === 'B' || letter === 'C+') return `<span class="text-blue-600">${letter}</span>`;
+      if (letter === 'C') return `<span class="text-yellow-600">${letter}</span>`;
+      return `<span class="text-red-600">${letter}</span>`;
+    }
+
+    function scrollToSection(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function logoutStudent() {
+      localStorage.removeItem("activeStudentId");
+      window.location.href = "index.html";
+    }
+  </script>
+</body>
+</html>

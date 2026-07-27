@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RUPP ITE — Admin Console</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+  :root {
+    --navy: #1e293b; --navy-light: #334155; --blue: #2563eb;
+    --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #0f172a; --muted: #64748b;
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: ui-sans-serif, system-ui, sans-serif, 'Khmer'; }
+
+  .portal-nav { background: #0f172a; color: #fff; padding: 10px 16px; display: flex; flex-direction: column; gap: 8px; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid var(--blue); }
+  @media (min-width: 640px) {
+    .portal-nav { flex-direction: row; align-items: center; padding: 10px 24px; }
+  }
+  .portal-nav select { padding: 6px 12px; border-radius: 6px; border: none; font-weight: 700; background: var(--blue); color: #fff; cursor: pointer; width: 100%; }
+  @media (min-width: 640px) {
+    .portal-nav select { width: auto; }
+  }
+
+  .admin-shell { display: flex; flex-direction: column; min-height: calc(100vh - 50px); }
+  @media (min-width: 768px) {
+    .admin-shell { display: grid; grid-template-columns: 240px 1fr; }
+  }
+
+  .sidebar { background: var(--navy); color: #fff; padding: 16px; }
+  @media (min-width: 768px) {
+    .sidebar { padding: 24px 16px; }
+  }
+
+  .sidebar-nav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+  @media (min-width: 768px) {
+    .sidebar-nav { flex-direction: column; gap: 0; overflow-x: visible; padding-bottom: 0; }
+  }
+
+  .brand { font-size: 16px; font-weight: 800; margin-bottom: 12px; }
+  @media (min-width: 768px) {
+    .brand { margin-bottom: 20px; }
+  }
+
+  .nav-btn { width: auto; padding: 8px 12px; border: none; background: transparent; color: #94a3b8; text-align: left; font-weight: 700; font-size: 13px; border-radius: 8px; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  @media (min-width: 768px) {
+    .nav-btn { width: 100%; padding: 11px 14px; margin-bottom: 6px; font-size: 13.5px; }
+  }
+  .nav-btn:hover { background: var(--navy-light); color: #fff; }
+  .nav-btn.active { background: var(--blue); color: #fff; }
+
+  .main { padding: 16px; }
+  @media (min-width: 768px) {
+    .main { padding: 28px; }
+  }
+
+  .header { display: flex; justify-content: space-between; align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 20px; }
+  @media (min-width: 640px) {
+    .header { flex-direction: row; align-items: center; }
+  }
+
+  .controls-row { display: flex; flex-direction: column; gap: 10px; align-items: stretch; margin-bottom: 16px; }
+  @media (min-width: 640px) {
+    .controls-row { flex-direction: row; align-items: center; }
+  }
+
+  .search-input, .select-filter { padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; width: 100%; }
+  @media (min-width: 640px) {
+    .search-input { width: auto; }
+    .select-filter { width: auto; }
+  }
+
+  .btn { background: var(--blue); color: #fff; border: none; padding: 9px 16px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; width: 100%; text-align: center; }
+  @media (min-width: 640px) {
+    .btn { width: auto; }
+  }
+
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; width: auto; }
+  .btn-edit { background: #f59e0b; color: #fff; margin-right: 4px; }
+  .btn-del { background: #dc2626; color: #fff; }
+  .btn-view { background: #0284c7; color: #fff; margin-right: 4px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+  .admin-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13.5px; }
+  .admin-table th { background: #f1f5f9; padding: 12px 14px; color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .admin-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+
+  .badge { padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 11px; display: inline-block; background: #dcfce7; color: #16a34a; }
+  .badge-blue { background: #dbeafe; color: #2563eb; }
+  .clickable-link { color: var(--blue); cursor: pointer; font-weight: 700; text-decoration: underline; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 12px; }
+  .modal-overlay.active { display: flex; }
+  .modal { background: #fff; border-radius: 12px; padding: 20px; width: 100%; max-width: 800px; max-height: 90vh; overflow-y: auto; }
+  @media (min-width: 640px) {
+    .modal { padding: 24px; }
+  }
+
+  .form-group { margin-bottom: 12px; }
+  .form-group label { display: block; font-size: 11.5px; font-weight: 700; margin-bottom: 4px; color: var(--muted); }
+  .form-group input, .form-group select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13.5px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 640px) {
+    .form-row { grid-template-columns: 1fr 1fr; }
+  }
+
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+
+  .roster-header { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 12px; }
+  .roster-table { width: 100%; border-collapse: collapse; margin-top: 10px; border: 1px solid #000; }
+  .roster-table th, .roster-table td { border: 1px solid #000; padding: 8px 10px; font-size: 12.5px; text-align: center; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="portal-nav sticky top-0 z-50">
+  <h2 class="font-extrabold text-sm">RUPP Integrated Academic Management System</h2>
+  <div class="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2">
+    <label style="font-size:12px;" class="whitespace-nowrap">Switch Page:</label>
+    <select onchange="window.location.href = this.value">
+      <option value="student.html">Student Portal</option>
+      <option value="admin.html" selected>Admin Console</option>
+      <option value="teacher.html">Teacher Portal</option>
+    </select>
+  </div>
+</div>
+
+<div class="admin-shell">
+  <div class="sidebar">
+    <div class="brand"><i class="fa-solid fa-user-shield text-blue-500 mr-2"></i>Admin Console</div>
+    <div class="sidebar-nav">
+      <button class="nav-btn" onclick="switchAdminTab('teachers', event)"><i class="fa-solid fa-chalkboard-user w-5"></i>Teachers</button>
+      <button class="nav-btn active" onclick="switchAdminTab('students', event)"><i class="fa-solid fa-user-graduate w-5"></i>Students</button>
+      <button class="nav-btn" onclick="switchAdminTab('classes', event)"><i class="fa-solid fa-users-rectangle w-5"></i>Classes</button>
+      <button class="nav-btn" onclick="switchAdminTab('courses', event)"><i class="fa-solid fa-book w-5"></i>Courses</button>
+      <button class="nav-btn" onclick="switchAdminTab('grades', event)"><i class="fa-solid fa-file-pen w-5"></i>Scores</button>
+      <button class="nav-btn" onclick="switchAdminTab('gpa', event)"><i class="fa-solid fa-chart-line w-5"></i>GPA Engine</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="header">
+      <div>
+        <h1 id="tab-title" class="text-xl font-bold">Student Database</h1>
+        <p id="tab-desc" class="text-xs text-gray-500">Register new students, update addresses, contact details, parent info, and assign active classes.</p>
+      </div>
+      <button class="btn" id="add-btn" onclick="openModal()">+ Add New Student</button>
+    </div>
+
+    <div class="controls-row">
+      <input type="text" id="adminSearch" class="search-input" placeholder="Search records..." oninput="renderAdminTable()">
+      <div id="classFilterContainer" class="flex items-center w-full sm:w-auto justify-between sm:justify-start">
+        <label class="font-bold text-xs text-gray-600 mr-2 whitespace-nowrap">Class Section:</label>
+        <select id="classFilter" class="select-filter font-bold text-blue-700 w-full sm:w-auto" onchange="renderAdminTable()"></select>
+      </div>
+    </div>
+
+    <div class="card">
+      <table class="admin-table">
+        <thead id="table-head"></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Form CRUD Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3 id="modal-title" class="font-bold mb-4 text-lg">Add Record</h3>
+    <form id="crud-form" onsubmit="handleFormSubmit(event)">
+      <div id="form-fields"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-sm" style="background:#94a3b8;" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-sm">Save Record</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Class Roster Modal -->
+<div class="modal-overlay" id="class-details-modal">
+  <div class="modal" style="max-width: 900px;">
+    <div class="roster-header">
+      <h2 id="cd-khmer-title" class="font-bold text-lg"></h2>
+      <p id="cd-teacher-sub" class="text-xs text-blue-600 font-bold mt-1"></p>
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="roster-table">
+        <thead>
+          <tr>
+            <th>#</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>អក្សរឡាតាំង</th><th>ភេទ</th><th>ទូរស័ព្ទ</th><th>អាសយដ្ឋាន</th><th>អាណាព្យាបាល</th><th>លេខអាណាព្យាបាល</th>
+          </tr>
+        </thead>
+        <tbody id="cd-student-list"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-sm" style="background:#0284c7;" onclick="window.print()"><i class="fa-solid fa-print mr-1"></i> Print Roster</button>
+      <button type="button" class="btn btn-sm" style="background:#94a3b8;" onclick="closeClassModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="shared-db.js"></script>
+<script src="data.js"></script>

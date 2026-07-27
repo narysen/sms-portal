@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Portal Login - RUPP Information Technology Engineering</title>
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <!-- FontAwesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body {
+      background-image: url('https://pngtree.com/do/blue-background-design/4');
+      background-size: cover;
+      background-position: center;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased h-screen flex items-center justify-center p-4">
+
+  <div class="max-w-md w-full bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl overflow-hidden border border-white/20">
+    <!-- Header with University Branding -->
+    <div class="bg-gradient-to-r from-indigo-900 to-blue-900 text-white p-6 text-center relative overflow-hidden">
+      <div class="absolute -right-10 -top-10 w-32 h-32 bg-white/5 rounded-full pointer-events-none"></div>
+      
+      <!-- Logo / Emblem Placeholder -->
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-white text-indigo-900 text-2xl mb-3 shadow-md ring-4 ring-white/20">
+        <i class="fa-solid fa-graduation-cap"></i>
+      </div>
+      
+      <h2 class="text-xl font-bold tracking-tight">RUPP ITE Student Portal</h2>
+      <p class="text-[11px] text-indigo-200 mt-1 uppercase tracking-widest font-semibold">Royal University of Phnom Penh</p>
+    </div>
+
+    <!-- Login Form Body -->
+    <div class="p-8">
+      <form id="studentLoginForm" onsubmit="handleStudentLogin(event)" class="space-y-4">
+        
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Student ID</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
+              <i class="fa-solid fa-id-card"></i>
+            </span>
+            <input type="text" id="studentIdInput" required placeholder="e.g. e20231234" class="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition font-mono uppercase">
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1.5">
+            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Password</label>
+            <a href="#" onclick="alert('Please contact the ITE department office or system administrator to reset your password.')" class="text-[11px] text-indigo-600 hover:underline font-medium">Forgot Password?</a>
+          </div>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
+              <i class="fa-solid fa-lock"></i>
+            </span>
+            <input type="password" id="studentPasswordInput" required placeholder="••••••••" class="w-full pl-11 pr-10 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:bg-white transition">
+            <button type="button" onclick="togglePasswordVisibility()" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-600 cursor-pointer">
+              <i id="toggleIcon" class="fa-solid fa-eye text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center text-xs text-gray-600">
+          <input type="checkbox" id="rememberMe" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 mr-2 h-4 w-4">
+          <label for="rememberMe">Remember my Student ID on this device</label>
+        </div>
+
+        <div id="errorMessage" class="hidden text-red-600 text-xs font-medium bg-red-50 p-3 rounded-xl border border-red-200 text-center flex items-center justify-center space-x-2">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+          <span id="errorText">Invalid credentials</span>
+        </div>
+
+        <button type="submit" id="loginBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl transition duration-200 shadow-lg shadow-indigo-600/30 cursor-pointer text-sm flex items-center justify-center space-x-2">
+          <span>Sign In to Dashboard</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </form>
+
+      <!-- Academic Notice Box -->
+      <div class="mt-6 bg-blue-50 border border-blue-100 rounded-xl p-3.5 text-center">
+        <p class="text-[11px] text-blue-800 font-medium leading-relaxed">
+          <i class="fa-solid fa-circle-info mr-1 text-blue-600"></i> Secure portal for official grade checks, enrollment, and class schedules.
+        </p>
+      </div>
+
+      <div class="mt-5 text-center border-t border-gray-100 pt-4">
+        <a href="index.html" class="text-xs text-gray-500 hover:text-indigo-600 font-medium transition flex items-center justify-center space-x-1">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span>Return to Portal Selection</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real-World Integration Script >
+  <script src="/admin/shared-db.js"></script>
+  <script>
+    // Pre-fill student ID if remembered
+    document.addEventListener("DOMContentLoaded", function() {
+      const savedId = localStorage.getItem("rememberedStudentId");
+      if (savedId) {
+        document.getElementById("studentIdInput").value = savedId;
+        document.getElementById("rememberMe").checked = true;
+      }
+    });
+
+    function togglePasswordVisibility() {
+      const passInput = document.getElementById("studentPasswordInput");
+      const icon = document.getElementById("toggleIcon");
+      if (passInput.type === "password") {
+        passInput.type = "text";
+        icon.classList.remove("fa-eye");
+        icon.classList.add("fa-eye-slash");
+      } else {
+        passInput.type = "password";
+        icon.classList.remove("fa-eye-slash");
+        icon.classList.add("fa-eye");
+      }
+    }
+
+    function handleStudentLogin(event) {
+      event.preventDefault();
+      
+      const inputId = document.getElementById("studentIdInput").value.trim();
+      const inputPass = document.getElementById("studentPasswordInput").value.trim();
+      const remember = document.getElementById("rememberMe").checked;
+      const errorBox = document.getElementById("errorMessage");
+      const errorText = document.getElementById("errorText");
+      const loginBtn = document.getElementById("loginBtn");
+
+      errorBox.classList.add("hidden");
+
+      if (typeof window.getDB !== "function") {
+        errorText.textContent = "System database configuration error (database.js missing).";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      // Show processing state
+      loginBtn.disabled = true;
+      loginBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Authenticating...`;
+
+      setTimeout(() => {
+        const db = window.getDB();
+        const student = (db.students || []).find(s => s.id.toLowerCase() === inputId.toLowerCase());
+
+        if (!student) {
+          errorText.textContent = "Student ID not registered in the system database.";
+          errorBox.classList.remove("hidden");
+          resetButton();
+          return;
+        }
+
+        // Handle password verification if structured in database, otherwise pass active check
+        if (student.password && student.password !== inputPass) {
+          errorText.textContent = "Incorrect password. Please verify your credentials.";
+          errorBox.classList.remove("hidden");
+          resetButton();
+          return;
+        }
+
+        // Handle Remember Me feature
+        if (remember) {
+          localStorage.setItem("rememberedStudentId", student.id);
+        } else {
+          localStorage.removeItem("rememberedStudentId");
+        }
+
+        // Set secure session storage / local storage
+        localStorage.setItem("activeStudentId", student.id);
+        
+        // Redirect to student portal dashboard
+        window.location.href = "index.html";
+      }, 600); // Realistic network delay
+    }
+
+    function resetButton() {
+      const loginBtn = document.getElementById("loginBtn");
+      loginBtn.disabled = false;
+      loginBtn.innerHTML = `<span>Sign In to Dashboard</span><i class="fa-solid fa-arrow-right text-xs"></i>`;
+    }
+  </script-->
+
+<!-- Real-World Integration Script -->
+  <script src="/admin/shared-db.js"></script>
+  <script>
+    // Pre-fill student ID if remembered
+    document.addEventListener("DOMContentLoaded", function() {
+      const savedId = localStorage.getItem("rememberedStudentId");
+      if (savedId) {
+        document.getElementById("studentIdInput").value = savedId;
+        document.getElementById("rememberMe").checked = true;
+      }
+    });
+
+    function togglePasswordVisibility() {
+      const passInput = document.getElementById("studentPasswordInput");
+      const icon = document.getElementById("toggleIcon");
+      if (passInput.type === "password") {
+        passInput.type = "text";
+        icon.classList.remove("fa-eye");
+        icon.classList.add("fa-eye-slash");
+      } else {
+        passInput.type = "password";
+        icon.classList.remove("fa-eye-slash");
+        icon.classList.add("fa-eye");
+      }
+    }
+
+    function handleStudentLogin(event) {
+      event.preventDefault();
+      
+      const inputId = document.getElementById("studentIdInput").value.trim();
+      const inputPass = document.getElementById("studentPasswordInput").value.trim();
+      const remember = document.getElementById("rememberMe").checked;
+      const errorBox = document.getElementById("errorMessage");
+      const errorText = document.getElementById("errorText");
+      const loginBtn = document.getElementById("loginBtn");
+
+      errorBox.classList.add("hidden");
+
+      if (typeof window.getDB !== "function") {
+        errorText.textContent = "System database configuration error (database.js missing).";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      // Show processing state
+      loginBtn.disabled = true;
+      loginBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Authenticating...`;
+
+      setTimeout(() => {
+        const db = window.getDB();
+        const student = (db.students || []).find(s => s.id.toLowerCase() === inputId.toLowerCase());
+
+        if (!student) {
+          errorText.textContent = "Student ID not registered in the system database.";
+          errorBox.classList.remove("hidden");
+          resetButton();
+          return;
+        }
+
+        // Verify password
+        if (student.password && student.password !== inputPass) {
+          errorText.textContent = "Incorrect password. Please verify your credentials.";
+          errorBox.classList.remove("hidden");
+          resetButton();
+          return;
+        }
+
+        // Handle Remember Me feature
+        if (remember) {
+          localStorage.setItem("rememberedStudentId", student.id);
+        } else {
+          localStorage.removeItem("rememberedStudentId");
+        }
+
+        // Set secure session and user payload matching portal guard expectations
+        const sessionPayload = {
+          id: student.id,
+          name: `${student.firstName} ${student.lastName}`,
+          role: "Student",
+          type: "student",
+          classCode: student.classCode
+        };
+
+        localStorage.setItem("currentUser", JSON.stringify(sessionPayload));
+        localStorage.setItem("activeStudentId", student.id);
+        
+        // Redirect to student portal dashboard
+        window.location.href = "index.html";
+      }, 600);
+    }
+
+    function resetButton() {
+      const loginBtn = document.getElementById("loginBtn");
+      loginBtn.disabled = false;
+      loginBtn.innerHTML = `<span>Sign In to Dashboard</span><i class="fa-solid fa-arrow-right text-xs"></i>`;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Official Academic Transcript - Student Portal</title>
+  <!-- Tailwind CSS v4 CDN -->
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    @media print {
+      body {
+        background-color: white !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-shadow-none {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+      }
+      @page {
+        size: A4;
+        margin: 10mm;
+      }
+    }
+  </style>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal text-gray-800">
+
+  <div id="app" class="flex h-screen overflow-hidden">
+    
+    <!-- Sidebar (Hidden on Print) -->
+    <aside class="w-64 bg-slate-900 text-white hidden md:flex md:shrink-0 flex-col justify-between no-print">
+      <div>
+        <div class="p-4 text-2xl font-bold tracking-wider border-b border-slate-800 flex items-center space-x-2">
+          <i class="fa-solid fa-user-graduate text-teal-400"></i>
+          <span>Student Portal</span>
+        </div>
+        <nav class="p-4 space-y-2">
+          <a href="index.html" class="flex items-center space-x-3 py-2.5 px-4 rounded hover:bg-slate-800 transition">
+            <i class="fa-solid fa-house"></i>
+            <span>My Dashboard</span>
+          </a>
+          <a href="student-grades.html" class="flex items-center space-x-3 py-2.5 px-4 rounded bg-slate-800 text-white font-semibold">
+            <i class="fa-solid fa-chart-line"></i>
+            <span>Academic Results</span>
+          </a>
+         
+        </nav>
+      </div>
+
+      <!-- Logout Button in Sidebar Footer -->
+      <div class="p-4 border-t border-slate-800">
+        <button onclick="logoutStudent()" class="w-full flex items-center justify-center space-x-2 bg-red-600 hover:bg-red-700 py-2 rounded text-white transition cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col overflow-y-auto">
+      
+      <!-- Top Navbar (Hidden on Print) -->
+      <header class="bg-white shadow p-4 flex justify-between items-center no-print">
+        <div class="flex items-center space-x-3">
+          <span class="text-xl font-semibold text-gray-800">Academic Results & Transcripts</span>
+        </div>
+        <div class="flex items-center space-x-4">
+          <span id="studentNameDisplay" class="text-gray-700 font-medium">Loading Student...</span>
+          <div id="topNavbarAvatar" class="h-10 w-10 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold overflow-hidden">
+            <span id="avatarLetter">S</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Dashboard Body -->
+      <main class="p-6 space-y-6 max-w-5xl mx-auto w-full">
+        
+        <!-- Page Banner & Print Options Toolbar (Hidden on Print) -->
+        <div class="bg-slate-800 text-white p-6 rounded-lg shadow-md flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+          <div>
+            <h1 class="text-2xl font-bold"><i class="fa-solid fa-award mr-2 text-teal-400"></i>Official Grade Transcript</h1>
+            <p class="text-slate-300 mt-1">Select a completed academic year or semester to print your records.</p>
+          </div>
+          
+          <div class="flex items-center gap-3">
+            <div class="flex flex-col">
+              <label class="text-[10px] text-slate-300 uppercase font-bold">Select Completed Period</label>
+              <select id="semesterFilterSelect" onchange="filterTranscriptView()" class="bg-slate-700 border border-slate-600 text-white text-xs rounded px-3 py-2 outline-none focus:border-teal-400">
+                <!-- Dynamically populated based on completed semesters -->
+              </select>
+            </div>
+            <button onclick="window.print()" class="bg-teal-600 hover:bg-teal-700 text-white text-xs px-4 py-2.5 rounded font-bold uppercase tracking-wider transition cursor-pointer shadow mt-4">
+              <i class="fa-solid fa-print mr-1"></i> Print Transcript
+            </button>
+          </div>
+        </div>
+
+        <!-- PRINTABLE TRANSCRIPT CONTAINER -->
+        <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200 print-shadow-none space-y-4">
+          
+          <!-- University Header -->
+          <div class="text-center border-b-2 border-blue-900 pb-3 space-y-0.5">
+            <h2 class="text-[11px] font-bold tracking-widest text-blue-800 uppercase">Kingdom of Cambodia</h2>
+            <h3 class="text-[10px] font-semibold text-gray-600 uppercase">Nation Religion King</h3>
+            <h1 class="text-lg font-black text-blue-900 mt-1 uppercase">Undergraduate Academic Record</h1>
+            <p class="text-[11px] text-gray-500 font-medium tracking-wide">Official Statement of Grades & Transcript</p>
+          </div>
+
+          <!-- Student Profile Section with Interactive 4x6 Photo Upload -->
+          <div class="bg-gray-50/80 p-3.5 rounded-lg border border-gray-200 flex flex-col sm:flex-row items-center sm:items-start gap-4">
+            
+            <!-- 4x6 Photo Box with Upload Trigger -->
+            <div class="shrink-0 flex flex-col items-center">
+              <div onclick="document.getElementById('photoUploadInput').click()" title="Click to upload/change photo" class="w-20 h-28 bg-gray-200 border-2 border-blue-900 rounded shadow-sm flex flex-col items-center justify-center overflow-hidden text-gray-500 text-[10px] font-bold cursor-pointer relative group hover:border-teal-500 transition">
+                <div id="transcriptPhotoBox" class="w-full h-full flex items-center justify-center text-center p-1">
+                  <span>4 x 6 photo</span>
+                </div>
+                <!-- Hover Overlay -->
+                <div class="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 flex flex-col items-center justify-center transition text-[9px] font-semibold">
+                  <i class="fa-solid fa-camera mb-0.5"></i>
+                  <span>Upload</span>
+                </div>
+              </div>
+              <input type="file" id="photoUploadInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
+              <span class="text-[9px] text-gray-500 mt-0.5 uppercase font-semibold">Click to upload photo</span>
+            </div>
+
+            <!-- Profile Details Grid -->
+            <div class="flex-1 grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-2 text-xs w-full">
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Full Name (English)</span>
+                <span id="trans-name" class="font-bold text-gray-900">-</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Full Name (Khmer)</span>
+                <span id="trans-khmer-name" class="font-bold text-gray-900">-</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Gender / DOB</span>
+                <span id="trans-dob" class="font-semibold text-gray-800">-</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Place of Birth (POB)</span>
+                <span id="trans-pob" class="font-semibold text-gray-800">-</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Student ID</span>
+                <span id="trans-id" class="font-semibold text-gray-800">-</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Degree Program</span>
+                <span id="trans-degree" class="font-semibold text-gray-800">Bachelor of Science (B.Sc.)</span>
+              </div>
+              <div class="col-span-2 lg:col-span-3">
+                <span class="block text-[10px] text-gray-500 uppercase font-bold">Major / Specialization</span>
+                <span id="trans-major" class="font-semibold text-blue-900">Information Technology Engineering (ITE)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Result Academic Section -->
+          <div class="space-y-4 pt-1">
+            <h4 class="text-[11px] font-bold text-blue-900 uppercase tracking-wider border-b border-gray-200 pb-1 flex items-center">
+              <i class="fa-solid fa-chart-bar mr-2 text-teal-600"></i> Result Academic
+            </h4>
+
+            <!-- Year 1 Container -->
+            <div id="year1-wrapper" class="space-y-3">
+              <div class="flex justify-between items-center border-b border-blue-900/10 pb-1.5">
+                <h3 class="text-sm font-black text-blue-900 uppercase">Year 1</h3>
+                <span class="text-[11px] font-extrabold text-blue-900 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-100 tracking-wide uppercase">
+                  CGPA: <span id="year1-cgpa">--</span>
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Semester I -->
+                <div id="block-y1s1" class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden semester-block">
+                  <div class="bg-gray-50 px-3 py-2 border-b border-gray-200 flex justify-between items-center text-[11px]">
+                    <span class="font-bold text-gray-700 uppercase">Semester I</span>
+                    <span id="y1s1-gpa" class="font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded sem-gpa-badge">GPA: --</span>
+                  </div>
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-gray-50/50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-200">
+                        <th class="p-2">Subject</th>
+                        <th class="p-2 text-center">Cr</th>
+                        <th class="p-2 text-center">Score</th>
+                        <th class="p-2 text-right">GPA</th>
+                      </tr>
+                    </thead>
+                    <tbody id="y1s1-table-body" class="divide-y divide-gray-100 text-[11px] font-semibold text-gray-700"></tbody>
+                  </table>
+                </div>
+
+                <!-- Semester II -->
+                <div id="block-y1s2" class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden semester-block">
+                  <div class="bg-gray-50 px-3 py-2 border-b border-gray-200 flex justify-between items-center text-[11px]">
+                    <span class="font-bold text-gray-700 uppercase">Semester II</span>
+                    <span id="y1s2-gpa" class="font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded sem-gpa-badge">GPA: --</span>
+                  </div>
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-gray-50/50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-200">
+                        <th class="p-2">Subject</th>
+                        <th class="p-2 text-center">Cr</th>
+                        <th class="p-2 text-center">Score</th>
+                        <th class="p-2 text-right">GPA</th>
+                      </tr>
+                    </thead>
+                    <tbody id="y1s2-table-body" class="divide-y divide-gray-100 text-[11px] font-semibold text-gray-700"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <!-- Year 2 Container -->
+            <div id="year2-wrapper" class="space-y-3 pt-2">
+              <div class="flex justify-between items-center border-b border-blue-900/10 pb-1.5">
+                <h3 class="text-sm font-black text-blue-900 uppercase">Year 2</h3>
+                <span class="text-[11px] font-extrabold text-blue-900 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-100 tracking-wide uppercase">
+                  CGPA: <span id="year2-cgpa">--</span>
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Semester I -->
+                <div id="block-y2s1" class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden semester-block">
+                  <div class="bg-gray-50 px-3 py-2 border-b border-gray-200 flex justify-between items-center text-[11px]">
+                    <span class="font-bold text-gray-700 uppercase">Semester I</span>
+                    <span id="y2s1-gpa" class="font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded sem-gpa-badge">GPA: --</span>
+                  </div>
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-gray-50/50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-200">
+                        <th class="p-2">Subject</th>
+                        <th class="p-2 text-center">Cr</th>
+                        <th class="p-2 text-center">Score</th>
+                        <th class="p-2 text-right">GPA</th>
+                      </tr>
+                    </thead>
+                    <tbody id="y2s1-table-body" class="divide-y divide-gray-100 text-[11px] font-semibold text-gray-700"></tbody>
+                  </table>
+                </div>
+
+                <!-- Semester II -->
+                <div id="block-y2s2" class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden semester-block">
+                  <div class="bg-gray-50 px-3 py-2 border-b border-gray-200 flex justify-between items-center text-[11px]">
+                    <span class="font-bold text-gray-700 uppercase">Semester II</span>
+                    <span id="y2s2-gpa" class="font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded sem-gpa-badge">GPA: --</span>
+                  </div>
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="bg-gray-50/50 text-[10px] font-bold text-gray-500 uppercase border-b border-gray-200">
+                        <th class="p-2">Subject</th>
+                        <th class="p-2 text-center">Cr</th>
+                        <th class="p-2 text-center">Score</th>
+                        <th class="p-2 text-right">GPA</th>
+                      </tr>
+                    </thead>
+                    <tbody id="y2s2-table-body" class="divide-y divide-gray-100 text-[11px] font-semibold text-gray-700"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rule of Calculate Section -->
+          <div class="bg-slate-50 p-3 rounded-lg border border-gray-200 text-[10px] space-y-1.5 mt-3">
+            <h4 class="font-bold text-blue-900 uppercase tracking-wider border-b border-gray-200 pb-0.5 flex items-center">
+              <i class="fa-solid fa-calculator mr-1.5 text-teal-600"></i> Rule of Calculate (Grading & GPA Scale)
+            </h4>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-0.5">
+              <div>
+                <p class="font-semibold text-gray-700">Grade Point Equivalents:</p>
+                <div class="text-gray-600 grid grid-cols-2 gap-x-2 mt-0.5">
+                  <span><strong>A</strong> (85-100%) = 4.0</span>
+                  <span><strong>C+</strong> (65-69%) = 2.5</span>
+                  <span><strong>B+</strong> (80-84%) = 3.5</span>
+                  <span><strong>C</strong> (50-64%) = 2.0</span>
+                  <span><strong>B</strong> (70-79%) = 3.0</span>
+                  <span><strong>D/F</strong> (&lt;50%) = 1.5/0.0</span>
+                </div>
+              </div>
+              <div>
+                <p class="font-semibold text-gray-700">Calculation Formulas:</p>
+                <ul class="list-disc list-inside text-gray-600 space-y-0.5 mt-0.5">
+                  <li><strong>Cumulative GPA:</strong> Follow by rule instruction.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signature Footer for Print -->
+          <div class="pt-6 grid grid-cols-2 text-center text-[11px] text-gray-700">
+            <div>
+              <p class="mb-10 font-semibold">Student's Signature</p>
+              <div class="w-36 mx-auto border-b border-gray-400"></div>
+            </div>
+            <div>
+              <p class="mb-10 font-semibold">Director of Academic Affairs</p>
+              <div class="w-36 mx-auto border-b border-gray-400"></div>
+            </div>
+          </div>
+
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Include DB script -->
+  <script src="/admin/shared-db.js"></script>
+  <script>
+    let activeStudentId = null;
+
+    document.addEventListener("DOMContentLoaded", function() {
+      activeStudentId = localStorage.getItem("activeStudentId");
+      const db = window.getDB();
+
+      if (!activeStudentId) {
+        window.location.href = "index.html";
+        return;
+      }
+
+      const student = (db.students || []).find(s => s.id === activeStudentId);
+      if (!student) return;
+
+      // Populate Top Navbar & Header Info
+      const displayName = student.khmerName || `${student.firstName} ${student.lastName}`;
+      document.getElementById("studentNameDisplay").innerText = `${displayName} (${student.id})`;
+      
+      // Load 4x6 Student Photo
+      loadStoredPhoto(activeStudentId, student);
+
+      // Populate Transcript Profile Fields
+      document.getElementById("trans-name").innerText = `${student.firstName || ''} ${student.lastName || ''}`.trim() || '-';
+      document.getElementById("trans-khmer-name").innerText = student.khmerName || '-';
+      document.getElementById("trans-dob").innerText = `${student.gender || 'M'}, ${student.dob || '01-Jan-2005'}`;
+      document.getElementById("trans-pob").innerText = student.pob || 'Phnom Penh, Cambodia';
+      document.getElementById("trans-id").innerText = student.id || '-';
+      document.getElementById("trans-degree").innerText = student.degree || 'Bachelor of Science (B.Sc.)';
+      document.getElementById("trans-major").innerText = student.major || 'Information Technology Engineering (ITE)';
+
+      // Grade to GPA calculation logic
+      function convertToGPA(letterGrade) {
+        if (letterGrade === 'A') return 4.0;
+        if (letterGrade === 'B+') return 3.5;
+        if (letterGrade === 'B') return 3.0;
+        if (letterGrade === 'C+') return 2.5;
+        if (letterGrade === 'C') return 2.0;
+        if (letterGrade === 'D') return 1.5;
+        return 0.0;
+      }
+
+      function calculateGradeLetter(score) {
+        if (score >= 85) return 'A';
+        if (score >= 80) return 'B+';
+        if (score >= 70) return 'B';
+        if (score >= 65) return 'C+';
+        if (score >= 50) return 'C';
+        return 'F';
+      }
+
+      const allGrades = (db.grades || []).filter(g => g.studentId === student.id);
+      
+      // Flatten all courses across all semesters to look up course details (credits, name, year, semester)
+      const coursesObj = db.courses || {};
+      let allCoursesFlat = [];
+      Object.keys(coursesObj).forEach(semKey => {
+        if (Array.isArray(coursesObj[semKey])) {
+          coursesObj[semKey].forEach(c => {
+            allCoursesFlat.push({ ...c, semesterKey: semKey });
+          });
+        }
+      });
+
+      const transcript = {
+        y1s1: [], y1s2: [],
+        y2s1: [], y2s2: []
+      };
+
+      allGrades.forEach(g => {
+        // Look up course by courseId matching database schema
+        const course = allCoursesFlat.find(c => c.courseId === g.courseId) || {};
+        
+        // Determine Year & Semester based on semesterKey or course properties, fallback to Year 1 Semester I if unmatched
+        let year = course.year || 1;
+        let sem = course.semester || 1;
+
+        if (course.semesterKey === 'year1SemesterI') { year = 1; sem = 1; }
+        else if (course.semesterKey === 'year1SemesterII') { year = 1; sem = 2; }
+        else if (course.semesterKey === 'year2SemesterI') { year = 2; sem = 1; }
+        else if (course.semesterKey === 'year2SemesterII') { year = 2; sem = 2; }
+        else if (course.semesterKey === 'year3SemesterI') { year = 3; sem = 1; }
+        else if (course.semesterKey === 'year3SemesterII') { year = 3; sem = 2; }
+        else if (course.semesterKey === 'year4SemesterI') { year = 4; sem = 1; }
+        else if (course.semesterKey === 'year4SemesterII') { year = 4; sem = 2; }
+
+        const credit = course.credit || 3;
+        const score = g.score !== undefined ? g.score : 0;
+        const letter = g.gradeLetter || calculateGradeLetter(score);
+        const gpaValue = convertToGPA(letter);
+
+        const gradeRecord = {
+          code: g.courseId,
+          name: course.courseName || g.courseId,
+          credit: credit,
+          score: score,
+          letter: letter,
+          gpaValue: gpaValue
+        };
+
+        if (year === 1 && sem === 1) transcript.y1s1.push(gradeRecord);
+        else if (year === 1 && sem === 2) transcript.y1s2.push(gradeRecord);
+        else if (year === 2 && sem === 1) transcript.y2s1.push(gradeRecord);
+        else if (year === 2 && sem === 2) transcript.y2s2.push(gradeRecord);
+      });
+
+      function renderSemester(tbodyId, gpaBadgeId, data) {
+        const tbody = document.getElementById(tbodyId);
+        if (data.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" class="p-2 text-center text-gray-400 font-normal">No records</td></tr>`;
+          return { totalCredits: 0, totalPoints: 0 };
+        }
+
+        let totalCredits = 0;
+        let totalPoints = 0;
+
+        tbody.innerHTML = data.map(item => {
+          totalCredits += item.credit;
+          totalPoints += (item.gpaValue * item.credit);
+
+          return `
+            <tr class="hover:bg-gray-50">
+              <td class="p-2">
+                <span class="text-blue-600 block text-[9px] font-mono">${item.code}</span>
+                <span class="truncate max-w-[140px] block">${item.name}</span>
+              </td>
+              <td class="p-2 text-center">${item.credit}</td>
+              <td class="p-2 text-center">
+                ${item.score} <span class="text-[9px] text-gray-500">(${item.letter})</span>
+              </td>
+              <td class="p-2 text-right text-blue-700 font-bold">${item.gpaValue.toFixed(2)}</td>
+            </tr>
+          `;
+        }).join("");
+
+        const semGPA = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : "0.00";
+        document.getElementById(gpaBadgeId).innerText = `GPA: ${semGPA}`;
+        
+        return { totalCredits, totalPoints };
+      }
+
+      const resY1S1 = renderSemester('y1s1-table-body', 'y1s1-gpa', transcript.y1s1);
+      const resY1S2 = renderSemester('y1s2-table-body', 'y1s2-gpa', transcript.y1s2);
+      const resY2S1 = renderSemester('y2s1-table-body', 'y2s1-gpa', transcript.y2s1);
+      const resY2S2 = renderSemester('y2s2-table-body', 'y2s2-gpa', transcript.y2s2);
+
+      const y1Credits = resY1S1.totalCredits + resY1S2.totalCredits;
+      const y1Points = resY1S1.totalPoints + resY1S2.totalPoints;
+      const y1CGPA = y1Credits > 0 ? (y1Points / y1Credits).toFixed(2) : "--";
+      document.getElementById('year1-cgpa').innerText = y1CGPA;
+
+      const y2Credits = y1Credits + resY2S1.totalCredits + resY2S2.totalCredits;
+      const y2Points = y1Points + resY2S1.totalPoints + resY2S2.totalPoints;
+      const y2CGPA = y2Credits > 0 ? (y2Points / y2Credits).toFixed(2) : "--";
+      document.getElementById('year2-cgpa').innerText = y2CGPA;
+
+      // Build dynamic options: Only show semesters/years that have completed grades entered
+      const selectEl = document.getElementById("semesterFilterSelect");
+      selectEl.innerHTML = "";
+
+      const hasY1S1 = transcript.y1s1.length > 0;
+      const hasY1S2 = transcript.y1s2.length > 0;
+      const hasY2S1 = transcript.y2s1.length > 0;
+      const hasY2S2 = transcript.y2s2.length > 0;
+
+      let hasAddedAny = false;
+
+      if (hasY1S1 && hasY1S2) {
+        selectEl.innerHTML += `<option value="year1">Year 1 (Full Year)</option>`;
+        hasAddedAny = true;
+      }
+      if (hasY2S1 && hasY2S2) {
+        selectEl.innerHTML += `<option value="year2">Year 2 (Full Year)</option>`;
+        hasAddedAny = true;
+      }
+
+      if (hasY1S1) { selectEl.innerHTML += `<option value="y1s1">Year 1 - Semester I</option>`; hasAddedAny = true; }
+      if (hasY1S2) { selectEl.innerHTML += `<option value="y1s2">Year 1 - Semester II</option>`; hasAddedAny = true; }
+      if (hasY2S1) { selectEl.innerHTML += `<option value="y2s1">Year 2 - Semester I</option>`; hasAddedAny = true; }
+      if (hasY2S2) { selectEl.innerHTML += `<option value="y2s2">Year 2 - Semester II</option>`; hasAddedAny = true; }
+
+      if (!hasAddedAny) {
+        selectEl.innerHTML += `<option value="">No completed results available</option>`;
+      }
+
+      filterTranscriptView();
+    });
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file || !activeStudentId) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64Image = e.target.result;
+        localStorage.setItem(`student_photo_${activeStudentId}`, base64Image);
+        
+        const photoBox = document.getElementById("transcriptPhotoBox");
+        if (photoBox) {
+          photoBox.innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
+        }
+        
+        const avatarEl = document.getElementById("topNavbarAvatar");
+        if (avatarEl) {
+          avatarEl.innerHTML = `<img src="${base64Image}" class="w-full h-full object-cover">`;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function loadStoredPhoto(studentId, student) {
+      const savedPhoto = localStorage.getItem(`student_photo_${studentId}`);
+      const photoBox = document.getElementById("transcriptPhotoBox");
+      const avatarEl = document.getElementById("topNavbarAvatar");
+
+      if (savedPhoto && photoBox) {
+        photoBox.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+        if (avatarEl) avatarEl.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+      } else if (photoBox) {
+        photoBox.innerHTML = `<span>4 x 6 photo</span>`;
+        if (avatarEl) avatarEl.innerHTML = `<span id="avatarLetter">${(student.khmerName || student.firstName || "S").charAt(0)}</span>`;
+      }
+    }
+
+    function filterTranscriptView() {
+      const selected = document.getElementById("semesterFilterSelect").value;
+      
+      const b11 = document.getElementById("block-y1s1");
+      const b12 = document.getElementById("block-y1s2");
+      const b21 = document.getElementById("block-y2s1");
+      const b22 = document.getElementById("block-y2s2");
+      
+      const y1Wrap = document.getElementById("year1-wrapper");
+      const y2Wrap = document.getElementById("year2-wrapper");
+
+      b11.style.display = "block";
+      b12.style.display = "block";
+      b21.style.display = "block";
+      b22.style.display = "block";
+      y1Wrap.style.display = "block";
+      y2Wrap.style.display = "block";
+
+      if (selected === "year1") {
+        y2Wrap.style.display = "none";
+      } else if (selected === "year2") {
+        y1Wrap.style.display = "none";
+      } else if (selected === "y1s1") {
+        b12.style.display = "none";
+        y2Wrap.style.display = "none";
+      } else if (selected === "y1s2") {
+        b11.style.display = "none";
+        y2Wrap.style.display = "none";
+      } else if (selected === "y2s1") {
+        y1Wrap.style.display = "none";
+        b22.style.display = "none";
+      } else if (selected === "y2s2") {
+        y1Wrap.style.display = "none";
+        b21.style.display = "none";
+      }
+    }
+
+    function logoutStudent() {
+      localStorage.removeItem("activeStudentId");
+      window.location.href = "index.html";
+    }
+  </script>
+</body>
+</html>
