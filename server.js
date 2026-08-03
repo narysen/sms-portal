@@ -1,3 +1,7 @@
+// ==========================================
+// FULL INTEGRATED BACKEND SERVER (server.js)
+// ==========================================
+
 const express = require('express');
 const cors = require('cors');
 const db = require('./db'); 
@@ -9,8 +13,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-
-//  Get Metadata 
+// Get Metadata 
 app.get('/api/metadata', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM metadata LIMIT 1');
@@ -21,7 +24,7 @@ app.get('/api/metadata', async (req, res) => {
   }
 });
 
-//  Get All Students
+// Get All Students
 app.get('/api/students', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM students');
@@ -53,7 +56,7 @@ app.get('/api/students/:id', async (req, res) => {
   }
 });
 
-//  Get Student Grades & Enrolled Courses
+// Get Student Grades & Enrolled Courses
 app.get('/api/students/:id/grades', async (req, res) => {
   try {
     const studentId = req.params.id;
@@ -70,7 +73,225 @@ app.get('/api/students/:id/grades', async (req, res) => {
   }
 });
 
-//  Get All Teachers
+// Get Grades by Section Code and Course Code (Fixed for Grade Submission View)
+app.get('/api/grades', async (req, res) => {
+  try {
+    const { sectionCode, courseCode } = req.query;
+
+    let query = `
+      SELECT grades.*, students.first_name, students.last_name, students.khmer_name, students.id AS student_id 
+      FROM grades 
+      JOIN students ON grades.student_id = students.id
+    `;
+    let queryParams = [];
+
+    let conditions = [];
+    if (sectionCode) {
+      conditions.push('students.class_code = ?');
+      queryParams.push(sectionCode);
+    }
+    if (courseCode) {
+      conditions.push('grades.course_id = ?');
+      queryParams.push(courseCode);
+    }
+
+    if (conditions.length > 0) {
+      query += ' WHERE ' + conditions.join(' AND ');
+    }
+
+    const [rows] = await db.query(query, queryParams);
+    res.json(rows);
+  } catch (error) {
+    console.error('Error fetching grades:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Save or Update Grades Endpoint (POST) - Using only 'score' and Foreign Key Protection
+app.post('/api/grades', async (req, res) => {
+  try {
+    let gradesArray = [];
+    if (Array.isArray(req.body)) {
+      gradesArray = req.body;
+    } else if (req.body.grades && Array.isArray(req.body.grades)) {
+      gradesArray = req.body.grades;
+    } else {
+      gradesArray = [req.body];
+    }
+
+    for (const g of gradesArray) {
+      const student_id = g.student_id || g.studentId;
+      const course_id = g.course_id || g.courseCode || req.body.courseCode;
+      
+      const score = g.score ?? g.total ?? g.totalScore ?? 0;
+      const status = g.status || 'recorded';
+
+      if (!student_id || !course_id) continue;
+
+      // Verify course exists before insertion to prevent foreign key constraint failure
+      const [courseExists] = await db.query('SELECT course_id FROM courses WHERE course_id = ?', [course_id]);
+      if (courseExists.length === 0) {
+        return res.status(400).json({ error: `Course ID '${course_id}' does not exist in the courses table.` });
+      }
+
+      const [existing] = await db.query(
+        'SELECT * FROM grades WHERE student_id = ? AND course_id = ?',
+        [student_id, course_id]
+      );
+
+      if (existing.length > 0) {
+        await db.query(
+          `UPDATE grades SET score = ?, status = ? 
+           WHERE student_id = ? AND course_id = ?`,
+          [score, status, student_id, course_id]
+        );
+      } else {
+        await db.query(
+          `INSERT INTO grades (student_id, course_id, score, status) 
+           VALUES (?, ?, ?, ?)`,
+          [student_id, course_id, score, status]
+        );
+      }
+    }
+
+    res.json({ success: true, message: 'Grades saved successfully' });
+  } catch (error) {
+    console.error('Error saving grades:', error);
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
+  }
+});
+
+// Add a New Student
+app.post('/api/students', async (req, res) => {
+  try {
+    const {
+      id,
+      password,
+      khmer_name,
+      first_name,
+      last_name,
+      gender,
+      dob,
+      phone,
+      pob,
+      current_address,
+      father_name,
+      father_current_address,
+      father_contact,
+      mother_name,
+      mother_current_address,
+      mother_contact,
+      class_code,
+      status,
+      enrolled_date,
+      photo
+    } = req.body;
+
+    if (!id || !password || !first_name || !last_name) {
+      return res.status(400).json({ error: 'Missing required fields: id, password, first_name, and last_name are mandatory.' });
+    }
+
+    const query = `
+      INSERT INTO students (
+        id, password, khmer_name, first_name, last_name, gender, dob, phone, pob, current_address, 
+        father_name, father_current_address, father_contact, 
+        mother_name, mother_current_address, mother_contact, 
+        class_code, status, enrolled_date, photo
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    const values = [
+      id,
+      password,
+      khmer_name || null,
+      first_name,
+      last_name,
+      gender || null,
+      dob || null,
+      phone || null,
+      pob || null,
+      current_address || null,
+      father_name || null,
+      father_current_address || null,
+      father_contact || null,
+      mother_name || null,
+      mother_current_address || null,
+      mother_contact || null,
+      class_code || null,
+      status || 'Active',
+      enrolled_date || null,
+      photo || null
+    ];
+
+    await db.query(query, values);
+
+    res.status(201).json({
+      success: true,
+      message: 'Student added successfully',
+      studentId: id
+    });
+
+  } catch (error) {
+    console.error('Error adding student:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Student ID already exists in the database.' });
+    }
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Update Student
+app.put('/api/students/:id', async (req, res) => {
+  try {
+    const studentId = req.params.id;
+    const {
+      khmer_name, first_name, last_name, gender, dob, phone, pob, 
+      current_address, father_name, father_current_address, father_contact, 
+      mother_name, mother_current_address, mother_contact, class_code, status
+    } = req.body;
+
+    const query = `
+      UPDATE students SET 
+        khmer_name = ?, first_name = ?, last_name = ?, gender = ?, dob = ?, 
+        phone = ?, pob = ?, current_address = ?, father_name = ?, 
+        father_current_address = ?, father_contact = ?, mother_name = ?, 
+        mother_current_address = ?, mother_contact = ?, class_code = ?, status = ?
+      WHERE id = ?
+    `;
+
+    await db.query(query, [
+      khmer_name || null, first_name, last_name, gender || null, dob || null, 
+      phone || null, pob || null, current_address || null, father_name || null, 
+      father_current_address || null, father_contact || null, mother_name || null, 
+      mother_current_address || null, mother_contact || null, class_code || null, 
+      status || 'Active', studentId
+    ]);
+
+    res.json({ success: true, message: 'Student updated successfully' });
+  } catch (error) {
+    console.error('Error updating student:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Delete Student
+app.delete('/api/students/:id', async (req, res) => {
+  try {
+    const studentId = req.params.id;
+    await db.query('DELETE FROM students WHERE id = ?', [studentId]);
+    res.json({ success: true, message: 'Student deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting student:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+
+// ==========================================
+// TEACHER CRUD ENDPOINTS
+// ==========================================
+
+// Get All Teachers
 app.get('/api/teachers', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM teachers');
@@ -81,7 +302,83 @@ app.get('/api/teachers', async (req, res) => {
   }
 });
 
-//  Get All Classes (with assigned teacher info)
+// Add a New Teacher
+app.post('/api/teachers', async (req, res) => {
+  try {
+    const { 
+      id, password, first_name, last_name, khmer_name, 
+      gender, dob, pob, phone, office, email, current_address 
+    } = req.body;
+
+    if (!id || !password || !first_name || !last_name) {
+      return res.status(400).json({ error: 'Missing required fields: id, password, first_name, and last_name are mandatory.' });
+    }
+
+    const query = `
+      INSERT INTO teachers (id, password, first_name, last_name, khmer_name, gender, dob, pob, phone, office, email, current_address)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    await db.query(query, [
+      id, password, first_name, last_name, khmer_name || null, 
+      gender || null, dob || null, pob || null, phone || null, office || null, email || null, current_address || null
+    ]);
+
+    res.status(201).json({ success: true, message: 'Teacher added successfully' });
+  } catch (error) {
+    console.error('Error adding teacher:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Teacher ID already exists in the database.' });
+    }
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Update Teacher
+app.put('/api/teachers/:id', async (req, res) => {
+  try {
+    const teacherId = req.params.id;
+    const { 
+      password, first_name, last_name, khmer_name, 
+      gender, dob, pob, phone, office, email, current_address 
+    } = req.body;
+
+    const query = `
+      UPDATE teachers 
+      SET password = ?, first_name = ?, last_name = ?, khmer_name = ?, gender = ?, dob = ?, pob = ?, phone = ?, office = ?, email = ?, current_address = ?
+      WHERE id = ?
+    `;
+
+    await db.query(query, [
+      password, first_name, last_name, khmer_name || null, 
+      gender || null, dob || null, pob || null, phone || null, office || null, email || null, current_address || null, teacherId
+    ]);
+
+    res.json({ success: true, message: 'Teacher updated successfully' });
+  } catch (error) {
+    console.error('Error updating teacher:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Delete Teacher
+app.delete('/api/teachers/:id', async (req, res) => {
+  try {
+    const teacherId = req.params.id;
+    await db.query('DELETE FROM teachers WHERE id = ?', [teacherId]);
+    res.json({ success: true, message: 'Teacher deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting teacher:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+
+// ==========================================
+// CLASSES CRUD ENDPOINTS
+// ==========================================
+
+// Get All Classes
 app.get('/api/classes', async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -96,7 +393,96 @@ app.get('/api/classes', async (req, res) => {
   }
 });
 
-//  Get All Courses Catalog
+// Add New Class Section
+app.post('/api/classes', async (req, res) => {
+  try {
+    const { section_code, department, classroom, year, semester, shift, teacher_id } = req.body;
+
+    if (!section_code || !department) {
+      return res.status(400).json({ error: 'Section code and department are required fields.' });
+    }
+
+    const query = `
+      INSERT INTO classes (section_code, department, classroom, year, semester, shift, teacher_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    await db.query(query, [
+      section_code,
+      department,
+      classroom || null,
+      year || 1,
+      semester || 1,
+      shift || 'Morning',
+      teacher_id || null
+    ]);
+
+    res.status(201).json({ success: true, message: 'Class section added successfully' });
+  } catch (error) {
+    console.error('Error adding class section:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Section code already exists in the database.' });
+    }
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Update Class Section
+app.put('/api/classes/:id', async (req, res) => {
+  try {
+    const sectionCode = req.params.id;
+    const { department, classroom, year, semester, shift, teacher_id } = req.body;
+
+    const query = `
+      UPDATE classes 
+      SET department = ?, classroom = ?, year = ?, semester = ?, shift = ?, teacher_id = ?
+      WHERE section_code = ?
+    `;
+
+    const [result] = await db.query(query, [
+      department,
+      classroom || null,
+      year || 1,
+      semester || 1,
+      shift || 'Morning',
+      teacher_id || null,
+      sectionCode
+    ]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Class section not found' });
+    }
+
+    res.json({ success: true, message: 'Class section updated successfully' });
+  } catch (error) {
+    console.error('Error updating class section:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Delete Class Section
+app.delete('/api/classes/:id', async (req, res) => {
+  try {
+    const sectionCode = req.params.id;
+    const [result] = await db.query('DELETE FROM classes WHERE section_code = ?', [sectionCode]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Class section not found' });
+    }
+
+    res.json({ success: true, message: 'Class section deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting class section:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+
+// ==========================================
+// COURSES ENDPOINTS
+// ==========================================
+
+// Get All Courses Catalog
 app.get('/api/courses', async (req, res) => {
   try {
     const [rows] = await db.query(`
@@ -111,7 +497,119 @@ app.get('/api/courses', async (req, res) => {
   }
 });
 
-//  Student Login API Endpoint
+// Add New Course
+app.post('/api/courses', async (req, res) => {
+  try {
+    const {
+      course_id,
+      course_name,
+      credit,
+      lecture_hours,
+      lab_hours,
+      instructor_id,
+      year,
+      semester
+    } = req.body;
+
+    if (!course_id || !course_name) {
+      return res.status(400).json({ error: 'Course ID and Course Name are required.' });
+    }
+
+    const query = `
+      INSERT INTO courses (course_id, course_name, credit, lecture_hours, lab_hours, instructor_id, year, semester)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `;
+
+    await db.query(query, [
+      course_id,
+      course_name,
+      credit || 0,
+      lecture_hours || 0,
+      lab_hours || 0,
+      instructor_id || null,
+      year || 1,
+      semester || 1
+    ]);
+
+    res.status(201).json({ success: true, message: 'Course added successfully' });
+  } catch (error) {
+    console.error('Error adding course:', error);
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Course ID already exists.' });
+    }
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Update Course
+app.put('/api/courses/:id', async (req, res) => {
+  try {
+    const courseId = req.params.id;
+    const {
+      course_id,
+      course_name,
+      credit,
+      lecture_hours,
+      lab_hours,
+      instructor_id,
+      year,
+      semester
+    } = req.body;
+
+    const query = `
+      UPDATE courses SET 
+        course_id = ?, course_name = ?, credit = ?, 
+        lecture_hours = ?, lab_hours = ?, instructor_id = ?, 
+        year = ?, semester = ?
+      WHERE course_id = ?
+    `;
+
+    const [result] = await db.query(query, [
+      course_id,
+      course_name,
+      credit || 0,
+      lecture_hours || 0,
+      lab_hours || 0,
+      instructor_id || null,
+      year || 1,
+      semester || 1,
+      courseId
+    ]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Course not found' });
+    }
+
+    res.json({ success: true, message: 'Course updated successfully' });
+  } catch (error) {
+    console.error('Error updating course:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+// Delete Course
+app.delete('/api/courses/:id', async (req, res) => {
+  try {
+    const courseId = req.params.id;
+    const [result] = await db.query('DELETE FROM courses WHERE course_id = ?', [courseId]);
+    
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Course not found' });
+    }
+
+    res.json({ success: true, message: 'Course deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting course:', error);
+    res.status(500).json({ error: 'Internal Server Error' });
+  }
+});
+
+
+// ==========================================
+// AUTHENTICATION ENDPOINTS
+// ==========================================
+
+// Student Login API Endpoint
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { id, password } = req.body;
@@ -131,7 +629,6 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(401).json({ error: 'Incorrect password. Please verify your credentials.' });
     }
 
-    // Success response payload
     res.json({
       success: true,
       message: 'Login successful',
@@ -149,7 +646,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-//  Admin Login API Endpoint
+// Admin Login API Endpoint
 app.post('/api/auth/admin/login', async (req, res) => {
   try {
     const { id, password } = req.body;
@@ -169,7 +666,6 @@ app.post('/api/auth/admin/login', async (req, res) => {
       return res.status(401).json({ error: 'Incorrect password. Please verify your credentials.' });
     }
 
-    // Success response payload
     res.json({
       success: true,
       message: 'Admin login successful',
@@ -187,7 +683,7 @@ app.post('/api/auth/admin/login', async (req, res) => {
   }
 });
 
-//  Teacher Login API Endpoint
+// Teacher Login API Endpoint
 app.post('/api/auth/teacher/login', async (req, res) => {
   try {
     const { id, password } = req.body;
@@ -207,7 +703,6 @@ app.post('/api/auth/teacher/login', async (req, res) => {
       return res.status(401).json({ error: 'Incorrect password. Please verify your credentials.' });
     }
 
-    // Success response payload
     res.json({
       success: true,
       message: 'Teacher login successful',
@@ -216,7 +711,8 @@ app.post('/api/auth/teacher/login', async (req, res) => {
         name: `${teacher.first_name} ${teacher.last_name}`,
         khmerName: teacher.khmer_name,
         role: 'Lecturer',
-        office: teacher.office
+        office: teacher.office,
+        gender: teacher.gender
       }
     });
   } catch (error) {

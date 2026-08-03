@@ -106,10 +106,10 @@
               <div id="profileImageContainer" class="w-32 h-32 rounded-full bg-teal-100 border-4 border-teal-600 flex items-center justify-center overflow-hidden shadow-inner text-3xl font-bold text-teal-800">
                 <span id="photoPlaceholder">SN</span>
               </div>
-              <label class="bg-teal-600 hover:bg-teal-700 text-white text-xs px-4 py-2 rounded shadow cursor-pointer transition">
+              <label for="photoUploadInput" class="bg-teal-600 hover:bg-teal-700 text-white text-xs px-4 py-2 rounded shadow cursor-pointer transition">
                 <i class="fa-solid fa-camera mr-1"></i> Upload Photo
-                <input type="file" id="photoUploadInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
               </label>
+              <input type="file" id="photoUploadInput" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)">
             </div>
 
             <!-- Details List Grid -->
@@ -172,115 +172,141 @@
     </div>
   </div>
 
-  <!-- Include database.js script -->
-  <script src="/admin/shared-db.js"></script>
   <script>
     let activeStudentId = "";
 
-    document.addEventListener("DOMContentLoaded", function() {
+    document.addEventListener("DOMContentLoaded", async function() {
       activeStudentId = localStorage.getItem("activeStudentId");
-      const db = window.getDB();
-
-      if (!activeStudentId && db.students && db.students.length > 0) {
-        activeStudentId = db.students[0].id;
-        localStorage.setItem("activeStudentId", activeStudentId);
+      
+      if (!activeStudentId) {
+        const sessionData = localStorage.getItem("currentUser");
+        if (sessionData) {
+          try {
+            const user = JSON.parse(sessionData);
+            activeStudentId = user.id;
+          } catch (e) {
+            console.error("Error parsing user session", e);
+          }
+        }
       }
 
-      const student = (db.students || []).find(s => s.id === activeStudentId);
-      if (!student) {
-        alert("Student profile not found.");
+      if (!activeStudentId) {
+        alert("No active student session found. Please log in first.");
+        window.location.href = "login.html";
         return;
       }
 
-      // Find class section details
-      const classInfo = (db.classes || []).find(c => c.sectionCode === student.classCode) || {};
+      try {
+        // Fetch student profile details and grades from backend API endpoints
+        const [studentRes, gradesRes, classesRes, coursesRes] = await Promise.all([
+          fetch(`http://localhost:3000/api/students/${activeStudentId}`),
+          fetch(`http://localhost:3000/api/students/${activeStudentId}/grades`),
+          fetch('http://localhost:3000/api/classes'),
+          fetch('http://localhost:3000/api/courses')
+        ]);
 
-      // Populate Header & Profile Banner
-      const displayName = student.khmerName || `${student.firstName} ${student.lastName}`;
-      document.getElementById("studentNameDisplay").innerText = `${displayName} (${student.id})`;
-      document.getElementById("welcomeTitle").innerText = `Welcome, ${displayName}!`;
+        if (!studentRes.ok) {
+          throw new Error("Failed to fetch student profile from server.");
+        }
 
-      // Load Saved Profile Photo if exists in LocalStorage
-      const savedPhoto = localStorage.getItem(`student_photo_${activeStudentId}`);
-      const container = document.getElementById("profileImageContainer");
-      const navbarAvatar = document.getElementById("topNavbarAvatar");
+        const student = await studentRes.json();
+        const studentGrades = gradesRes.ok ? await gradesRes.json() : [];
+        const allClasses = classesRes.ok ? await classesRes.json() : [];
+        const allCourses = coursesRes.ok ? await coursesRes.json() : [];
 
-      if (savedPhoto) {
-        container.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
-        navbarAvatar.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
-      } else {
-        const firstLetter = (student.khmerName || student.firstName || "S").charAt(0);
-        document.getElementById("photoPlaceholder").innerText = firstLetter;
-        document.getElementById("avatarLetter").innerText = firstLetter;
+        // Find class section details
+        const classInfo = allClasses.find(c => c.section_code === student.class_code || c.sectionCode === student.class_code) || {};
+
+        // Populate Header & Profile Banner
+        const displayName = student.khmer_name || `${student.first_name} ${student.last_name}`;
+        document.getElementById("studentNameDisplay").innerText = `${displayName} (${student.id})`;
+        document.getElementById("welcomeTitle").innerText = `Welcome, ${displayName}!`;
+
+        // Load Saved Profile Photo if exists in LocalStorage or database
+        const savedPhoto = localStorage.getItem(`student_photo_${activeStudentId}`) || student.photo;
+        const container = document.getElementById("profileImageContainer");
+        const navbarAvatar = document.getElementById("topNavbarAvatar");
+
+        if (savedPhoto) {
+          container.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+          navbarAvatar.innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+        } else {
+          const firstLetter = (student.khmer_name || student.first_name || "S").charAt(0);
+          document.getElementById("photoPlaceholder").innerText = firstLetter;
+          document.getElementById("avatarLetter").innerText = firstLetter;
+        }
+
+        // Check Enrollment Status
+        const alertCard = document.getElementById("enrollmentAlertCard");
+        const iconEl = document.getElementById("enrollmentIcon");
+        const titleEl = document.getElementById("enrollmentTitle");
+        const descEl = document.getElementById("enrollmentDesc");
+
+        if (student.class_code && student.class_code.trim() !== "") {
+          alertCard.className = "bg-green-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-green-500";
+          iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-green-600"></i>`;
+          titleEl.textContent = `Official Enrollment Status: Enrolled`;
+          titleEl.className = "font-bold text-green-900";
+          descEl.textContent = `You are successfully assigned to class section ${student.class_code}.`;
+          descEl.className = "text-sm text-green-700";
+        } else {
+          alertCard.className = "bg-amber-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-amber-500";
+          iconEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>`;
+          titleEl.textContent = `Official Enrollment Status: Not Enrolled / Unassigned`;
+          titleEl.className = "font-bold text-amber-900";
+          descEl.textContent = `You have not been assigned to a class section yet. Please contact the administration office.`;
+          descEl.className = "text-sm text-amber-700";
+        }
+
+        // Populate Top Metrics Grid
+        document.getElementById("profileId").innerText = student.id;
+        document.getElementById("profileClass").innerText = student.class_code || "Unassigned";
+        document.getElementById("profileShift").innerText = classInfo.shift || classInfo.classroom || "N/A";
+
+        // Populate Personal Information Box
+        document.getElementById("infoKhmerName").innerText = student.khmer_name || '-';
+        document.getElementById("infoLatinName").innerText = `${student.first_name || ''} ${student.last_name || ''}`;
+        document.getElementById("infoGender").innerText = student.gender || '-';
+        document.getElementById("infoPhone").innerText = student.phone || '-';
+        document.getElementById("infoEmail").innerText = student.email || `${student.id.toLowerCase()}@student.rupp.edu.kh`;
+        document.getElementById("infoAddress").innerText = student.current_address || '-';
+
+        // Populate Grades Section
+        const gradesBody = document.getElementById("studentGradesBody");
+
+        if (studentGrades.length === 0) {
+          gradesBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No grades posted yet for your account.</td></tr>`;
+          return;
+        }
+
+        gradesBody.innerHTML = studentGrades.map(g => {
+          const courseId = g.course_id || g.courseId;
+          const course = allCourses.find(c => c.course_id === courseId) || { course_name: g.course_name || "General Subject", credit: g.credit || 3.0 };
+          const score = g.score ?? 0;
+          
+          let letter = 'F';
+          if (score >= 85) letter = 'A';
+          else if (score >= 80) letter = 'B+';
+          else if (score >= 70) letter = 'B';
+          else if (score >= 65) letter = 'C+';
+          else if (score >= 50) letter = 'C';
+
+          return `
+            <tr class="border-b hover:bg-gray-50">
+              <td class="p-3 font-mono font-bold text-teal-700">${courseId}</td>
+              <td class="p-3 font-medium text-gray-800">${course.course_name}</td>
+              <td class="p-3 text-gray-600">${course.credit} Credits</td>
+              <td class="p-3 font-bold text-gray-900">${score}</td>
+              <td class="p-3 font-bold">${gradeLetterHtml(letter)}</td>
+              <td class="p-3"><span class="px-2.5 py-1 bg-green-50 text-green-700 text-xs font-semibold rounded-full">${g.status || 'Verified'}</span></td>
+            </tr>
+          `;
+        }).join('');
+
+      } catch (error) {
+        console.error("Error loading dashboard data from backend API:", error);
+        alert("Unable to load dashboard information from backend server. Please check your connection.");
       }
-
-      // Check Enrollment Status
-      const alertCard = document.getElementById("enrollmentAlertCard");
-      const iconEl = document.getElementById("enrollmentIcon");
-      const titleEl = document.getElementById("enrollmentTitle");
-      const descEl = document.getElementById("enrollmentDesc");
-
-      if (student.classCode && student.classCode.trim() !== "") {
-        alertCard.className = "bg-green-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-green-500";
-        iconEl.innerHTML = `<i class="fa-solid fa-circle-check text-green-600"></i>`;
-        titleEl.textContent = `Official Enrollment Status: Enrolled`;
-        titleEl.className = "font-bold text-green-900";
-        descEl.textContent = `You are successfully assigned to class section ${student.classCode}.`;
-        descEl.className = "text-sm text-green-700";
-      } else {
-        alertCard.className = "bg-amber-50 p-4 rounded-lg shadow flex items-center space-x-4 border-l-4 border-amber-500";
-        iconEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600"></i>`;
-        titleEl.textContent = `Official Enrollment Status: Not Enrolled / Unassigned`;
-        titleEl.className = "font-bold text-amber-900";
-        descEl.textContent = `You have not been assigned to a class section yet. Please contact the administration office.`;
-        descEl.className = "text-sm text-amber-700";
-      }
-
-      // Populate Top Metrics Grid
-      document.getElementById("profileId").innerText = student.id;
-      document.getElementById("profileClass").innerText = student.classCode || "Unassigned";
-      document.getElementById("profileShift").innerText = classInfo.shift || "N/A";
-
-      // Populate Personal Information Box
-      document.getElementById("infoKhmerName").innerText = student.khmerName || '-';
-      document.getElementById("infoLatinName").innerText = `${student.firstName || ''} ${student.lastName || ''}`;
-      document.getElementById("infoGender").innerText = student.gender || '-';
-      document.getElementById("infoPhone").innerText = student.phone || '-';
-      document.getElementById("infoEmail").innerText = student.email || `${student.id.toLowerCase()}@student.rupp.edu.kh`;
-      document.getElementById("infoAddress").innerText = student.currentAddress || '-';
-
-      // Populate Grades Section
-      const gradesBody = document.getElementById("studentGradesBody");
-      const allGrades = (db.grades || []).filter(g => g.studentId === student.id);
-      const allCourses = typeof window.getAllCoursesFlat === 'function' ? window.getAllCoursesFlat(db) : [];
-
-      if (allGrades.length === 0) {
-        gradesBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No grades posted yet for your account.</td></tr>`;
-        return;
-      }
-
-      gradesBody.innerHTML = allGrades.map(g => {
-        const course = allCourses.find(c => c.courseId === g.courseId) || { courseName: "General Subject", credit: 3.0 };
-        const score = g.score || 0;
-        
-        let letter = 'F';
-        if (score >= 85) letter = 'A';
-        else if (score >= 80) letter = 'B+';
-        else if (score >= 70) letter = 'B';
-        else if (score >= 65) letter = 'C+';
-        else if (score >= 50) letter = 'C';
-
-        return `
-          <tr class="border-b hover:bg-gray-50">
-            <td class="p-3 font-mono font-bold text-teal-700">${g.courseId}</td>
-            <td class="p-3 font-medium text-gray-800">${course.courseName}</td>
-            <td class="p-3 text-gray-600">${course.credit} Credits</td>
-            <td class="p-3 font-bold text-gray-900">${score}</td>
-            <td class="p-3 font-bold">${gradeLetterHtml(letter)}</td>
-            <td class="p-3"><span class="px-2.5 py-1 bg-green-50 text-green-700 text-xs font-semibold rounded-full">${g.status || 'Verified'}</span></td>
-          </tr>
-        `;
-      }).join('');
     });
 
     function handlePhotoUpload(event) {
@@ -305,14 +331,10 @@
       return `<span class="text-red-600">${letter}</span>`;
     }
 
-    function scrollToSection(id) {
-      const el = document.getElementById(id);
-      if (el) el.scrollIntoView({ behavior: 'smooth' });
-    }
-
     function logoutStudent() {
       localStorage.removeItem("activeStudentId");
-      window.location.href = "index.html";
+      localStorage.removeItem("currentUser");
+      window.location.href = "login.html";
     }
   </script>
 </body>

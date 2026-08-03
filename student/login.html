@@ -37,7 +37,7 @@
       <form id="studentLoginForm" onsubmit="handleStudentLogin(event)" class="space-y-4">
         
         <div>
-          <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Student ID</label>
+          <label for="studentIdInput" class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">Student ID</label>
           <div class="relative">
             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-400">
               <i class="fa-solid fa-id-card"></i>
@@ -48,7 +48,7 @@
 
         <div>
           <div class="flex justify-between items-center mb-1.5">
-            <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Password</label>
+            <label for="studentPasswordInput" class="block text-xs font-bold text-gray-700 uppercase tracking-wider">Password</label>
             <a href="#" onclick="alert('Please contact the ITE department office or system administrator to reset your password.')" class="text-[11px] text-indigo-600 hover:underline font-medium">Forgot Password?</a>
           </div>
           <div class="relative">
@@ -94,10 +94,8 @@
     </div>
   </div>
 
-  <!-- Real-World Integration Script >
-  <script src="/admin/shared-db.js"></script>
   <script>
-    // Pre-fill student ID if remembered
+    // Pre-initialization: load remembered ID
     document.addEventListener("DOMContentLoaded", function() {
       const savedId = localStorage.getItem("rememberedStudentId");
       if (savedId) {
@@ -120,7 +118,7 @@
       }
     }
 
-    function handleStudentLogin(event) {
+    async function handleStudentLogin(event) {
       event.preventDefault();
       
       const inputId = document.getElementById("studentIdInput").value.trim();
@@ -132,146 +130,45 @@
 
       errorBox.classList.add("hidden");
 
-      if (typeof window.getDB !== "function") {
-        errorText.textContent = "System database configuration error (database.js missing).";
-        errorBox.classList.remove("hidden");
-        return;
-      }
-
       // Show processing state
       loginBtn.disabled = true;
       loginBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Authenticating...`;
 
-      setTimeout(() => {
-        const db = window.getDB();
-        const student = (db.students || []).find(s => s.id.toLowerCase() === inputId.toLowerCase());
+      try {
+        // Connect to your Express backend auth route
+        const response = await fetch('http://localhost:3000/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ id: inputId, password: inputPass })
+        });
 
-        if (!student) {
-          errorText.textContent = "Student ID not registered in the system database.";
-          errorBox.classList.remove("hidden");
-          resetButton();
-          return;
-        }
+        const data = await response.json();
 
-        // Handle password verification if structured in database, otherwise pass active check
-        if (student.password && student.password !== inputPass) {
-          errorText.textContent = "Incorrect password. Please verify your credentials.";
-          errorBox.classList.remove("hidden");
-          resetButton();
-          return;
+        if (!response.ok) {
+          throw new Error(data.error || "Invalid credentials provided.");
         }
 
         // Handle Remember Me feature
         if (remember) {
-          localStorage.setItem("rememberedStudentId", student.id);
+          localStorage.setItem("rememberedStudentId", inputId);
         } else {
           localStorage.removeItem("rememberedStudentId");
         }
 
-        // Set secure session storage / local storage
-        localStorage.setItem("activeStudentId", student.id);
+        // Save session payload matching server response structure
+        localStorage.setItem("currentUser", JSON.stringify(data.user));
+        localStorage.setItem("activeStudentId", data.user.id);
         
         // Redirect to student portal dashboard
         window.location.href = "index.html";
-      }, 600); // Realistic network delay
-    }
 
-    function resetButton() {
-      const loginBtn = document.getElementById("loginBtn");
-      loginBtn.disabled = false;
-      loginBtn.innerHTML = `<span>Sign In to Dashboard</span><i class="fa-solid fa-arrow-right text-xs"></i>`;
-    }
-  </script-->
-
-<!-- Real-World Integration Script -->
-  <script src="/admin/shared-db.js"></script>
-  <script>
-    // Pre-fill student ID if remembered
-    document.addEventListener("DOMContentLoaded", function() {
-      const savedId = localStorage.getItem("rememberedStudentId");
-      if (savedId) {
-        document.getElementById("studentIdInput").value = savedId;
-        document.getElementById("rememberMe").checked = true;
-      }
-    });
-
-    function togglePasswordVisibility() {
-      const passInput = document.getElementById("studentPasswordInput");
-      const icon = document.getElementById("toggleIcon");
-      if (passInput.type === "password") {
-        passInput.type = "text";
-        icon.classList.remove("fa-eye");
-        icon.classList.add("fa-eye-slash");
-      } else {
-        passInput.type = "password";
-        icon.classList.remove("fa-eye-slash");
-        icon.classList.add("fa-eye");
-      }
-    }
-
-    function handleStudentLogin(event) {
-      event.preventDefault();
-      
-      const inputId = document.getElementById("studentIdInput").value.trim();
-      const inputPass = document.getElementById("studentPasswordInput").value.trim();
-      const remember = document.getElementById("rememberMe").checked;
-      const errorBox = document.getElementById("errorMessage");
-      const errorText = document.getElementById("errorText");
-      const loginBtn = document.getElementById("loginBtn");
-
-      errorBox.classList.add("hidden");
-
-      if (typeof window.getDB !== "function") {
-        errorText.textContent = "System database configuration error (database.js missing).";
+      } catch (err) {
+        errorText.textContent = err.message || "Unable to connect to server. Please try again later.";
         errorBox.classList.remove("hidden");
-        return;
+        resetButton();
       }
-
-      // Show processing state
-      loginBtn.disabled = true;
-      loginBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i> Authenticating...`;
-
-      setTimeout(() => {
-        const db = window.getDB();
-        const student = (db.students || []).find(s => s.id.toLowerCase() === inputId.toLowerCase());
-
-        if (!student) {
-          errorText.textContent = "Student ID not registered in the system database.";
-          errorBox.classList.remove("hidden");
-          resetButton();
-          return;
-        }
-
-        // Verify password
-        if (student.password && student.password !== inputPass) {
-          errorText.textContent = "Incorrect password. Please verify your credentials.";
-          errorBox.classList.remove("hidden");
-          resetButton();
-          return;
-        }
-
-        // Handle Remember Me feature
-        if (remember) {
-          localStorage.setItem("rememberedStudentId", student.id);
-        } else {
-          localStorage.removeItem("rememberedStudentId");
-        }
-
-        // Set secure session and user payload matching portal guard expectations
-        const sessionPayload = {
-          id: student.id,
-          name: `${student.firstName} ${student.lastName}`,
-          role: "Student",
-          type: "student",
-          classCode: student.classCode
-        };
-
-        localStorage.setItem("currentUser", JSON.stringify(sessionPayload));
-        localStorage.setItem("activeStudentId", student.id);
-        
-        // Redirect to student portal dashboard
-        window.location.href = "index.html";
-      }, 600);
     }
 
     function resetButton() {

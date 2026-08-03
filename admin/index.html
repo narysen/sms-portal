@@ -114,18 +114,6 @@
 </head>
 <body>
 
-<div class="portal-nav sticky top-0 z-50">
-  <h2 class="font-extrabold text-sm">RUPP Integrated Academic Management System</h2>
-  <div class="w-full sm:w-auto flex items-center justify-between sm:justify-start gap-2">
-    <label style="font-size:12px;" class="whitespace-nowrap">Switch Page:</label>
-    <select onchange="window.location.href = this.value">
-      <option value="student.html">Student Portal</option>
-      <option value="admin.html" selected>Admin Console</option>
-      <option value="teacher.html">Teacher Portal</option>
-    </select>
-  </div>
-</div>
-
 <div class="admin-shell">
   <div class="sidebar">
     <div class="brand"><i class="fa-solid fa-user-shield text-blue-500 mr-2"></i>Admin Console</div>
@@ -149,9 +137,10 @@
     </div>
 
     <div class="controls-row">
+      <label for="adminSearch" class="sr-only">Search records</label>
       <input type="text" id="adminSearch" class="search-input" placeholder="Search records..." oninput="renderAdminTable()">
       <div id="classFilterContainer" class="flex items-center w-full sm:w-auto justify-between sm:justify-start">
-        <label class="font-bold text-xs text-gray-600 mr-2 whitespace-nowrap">Class Section:</label>
+        <label for="classFilter" class="font-bold text-xs text-gray-600 mr-2 whitespace-nowrap">Class Section:</label>
         <select id="classFilter" class="select-filter font-bold text-blue-700 w-full sm:w-auto" onchange="renderAdminTable()"></select>
       </div>
     </div>
@@ -190,7 +179,7 @@
       <table class="roster-table">
         <thead>
           <tr>
-            <th>#</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>អក្សរឡាតាំង</th><th>ភេទ</th><th>ទូរស័ព្ទ</th><th>អាសយដ្ឋាន</th><th>អាណាព្យាបាល</th><th>លេខអាណាព្យាបាល</th>
+            <th>#</th><th>អត្តលេខ</th><th>គោត្តនាម-នាម</th><th>អក្សរឡាតាំង</th><th>ភេទ</th><th>អ៉ីមែល</th>
           </tr>
         </thead>
         <tbody id="cd-student-list"></tbody>
@@ -203,5 +192,6 @@
   </div>
 </div>
 
-<script src="shared-db.js"></script>
 <script src="data.js"></script>
+</body>
+</html>

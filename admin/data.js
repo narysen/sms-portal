@@ -1,16 +1,77 @@
+// ==========================================
+// FULL INTEGRATED FRONTEND API CONNECTOR (data.js)
+// ==========================================
 
 let currentTab = 'students';
 let editIndex = null;
+let cachedDB = { 
+  teachers: [], 
+  students: [], 
+  classes: [], 
+  courses: {
+    year1SemesterI: [], year1SemesterII: [],
+    year2SemesterI: [], year2SemesterII: [],
+    year3SemesterI: [], year3SemesterII: [],
+    year4SemesterI: [], year4SemesterII: []
+  }, 
+  grades: [], 
+  metadata: {} 
+};
 
-// Safe helper to get DB with fallback defaults
-function safeGetDB() {
-  if (typeof window.getDB === 'function') return window.getDB();
-  return { teachers: [], students: [], classes: [], courses: [], grades: [] };
+// Flatten structured courses for table rendering & selection
+window.getAllCoursesFlat = function(db) {
+  if (!db.courses) return [];
+  let flat = [];
+  const semesters = [
+    { key: 'year1SemesterI', yr: 1, sem: 1 }, { key: 'year1SemesterII', yr: 1, sem: 2 },
+    { key: 'year2SemesterI', yr: 2, sem: 1 }, { key: 'year2SemesterII', yr: 2, sem: 2 },
+    { key: 'year3SemesterI', yr: 3, sem: 1 }, { key: 'year3SemesterII', yr: 3, sem: 2 },
+    { key: 'year4SemesterI', yr: 4, sem: 1 }, { key: 'year4SemesterII', yr: 4, sem: 2 }
+  ];
+  semesters.forEach(s => {
+    if (db.courses[s.key] && Array.isArray(db.courses[s.key])) {
+      db.courses[s.key].forEach(c => {
+        flat.push({ ...c, year: s.yr, semester: s.sem });
+      });
+    }
+  });
+  return flat;
+};
+
+// Fetch complete database state from backend server on load
+async function fetchServerData() {
+  try {
+    const [metaRes, studentsRes, teachersRes, classesRes, coursesRes] = await Promise.all([
+      fetch('http://localhost:3000/api/metadata'),
+      fetch('http://localhost:3000/api/students'),
+      fetch('http://localhost:3000/api/teachers'),
+      fetch('http://localhost:3000/api/classes'),
+      fetch('http://localhost:3000/api/courses')
+    ]);
+
+    cachedDB.metadata = await metaRes.json();
+    cachedDB.students = await studentsRes.json();
+    cachedDB.teachers = await teachersRes.json();
+    cachedDB.classes = await classesRes.json();
+    
+    const rawCourses = await coursesRes.json();
+    // Map raw courses into structured semester keys
+    cachedDB.courses = {
+      year1SemesterI: [], year1SemesterII: [],
+      year2SemesterI: [], year2SemesterII: rawCourses, // Default placement
+      year3SemesterI: [], year3SemesterII: [],
+      year4SemesterI: [], year4SemesterII: []
+    };
+
+    populateClassFilter();
+    renderAdminTable();
+  } catch (error) {
+    console.error('Failed to connect to backend server:', error);
+  }
 }
 
-// Safe helper to save DB
-function safeSaveDB(data) {
-  if (typeof window.saveDB === 'function') window.saveDB(data);
+function safeGetDB() {
+  return cachedDB;
 }
 
 function populateClassFilter() {
@@ -23,14 +84,13 @@ function populateClassFilter() {
     return;
   }
   classFilter.innerHTML = '<option value="ALL">All Class Sections</option>' + 
-    db.classes.map(c => `<option value="${c.sectionCode}">${c.sectionCode}</option>`).join('');
+    db.classes.map(c => `<option value="${c.section_code || c.sectionCode}">${c.section_code || c.sectionCode}</option>`).join('');
 }
 
 function switchAdminTab(tab, evt) {
   currentTab = tab;
   document.querySelectorAll('.sidebar .nav-btn').forEach(btn => btn.classList.remove('active'));
   
-  // Check if the user clicked the "Courses" sidebar button
   if (tab === 'courses') {
     window.location.href = 'CourseManagement.html';
     return;
@@ -51,8 +111,8 @@ function switchAdminTab(tab, evt) {
 
   const descMap = {
     teachers: "Manage academic instructors, contact information, and assigned core disciplines.",
-    students: "Register new students, update addresses, contact details, parent info, and assign active classes.",
-    classes: "Configure class sections, schedule classrooms, shifts, and assigned class advisors.",
+    students: "Register new students, update addresses, contact details, email info, and assign active classes.",
+    classes: "Configure class sections, schedule classrooms, shifts, college metadata, max student capacity, and assigned advisors.",
     courses: "Maintain academic curriculum, credit hours, prerequisites, and assigned lecturers.",
     grades: "View and manage raw score evaluations across all classes and subjects.",
     gpa: "Real-time calculated grade point averages and academic status summaries across all students."
@@ -99,46 +159,42 @@ function renderAdminTable() {
 
   // TAB: TEACHERS
   if (currentTab === 'teachers') {
-    head.innerHTML = `<tr><th>Teacher ID</th><th>Full Name</th><th>Course / Discipline</th><th>Class</th><th>Term</th><th>Location</th><th>Phone</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Teacher ID</th><th>Full Name</th><th>Gender</th><th>Phone</th><th>Office</th><th>Email</th><th>Actions</th></tr>`;
     
     const list = (db.teachers || []).filter(t => 
-      ((t.id || '') + (t.firstName || '') + (t.lastName || '') + (t.courseId || '') + (t.courseName || '') + (t.classSection || '') + (t.building || '') + (t.roomNumber || '')).toLowerCase().includes(search)
+      ((t.id || '') + (t.first_name || '') + (t.last_name || '') + (t.phone || '') + (t.email || '')).toLowerCase().includes(search)
     );
 
     if (list.length === 0) {
-      body.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-gray-400">No teacher records found.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">No teacher records found.</td></tr>`;
       return;
     }
 
     body.innerHTML = list.map((t, idx) => `
       <tr>
         <td><strong>${t.id || '-'}</strong></td>
-        <td>${t.firstName || ''} ${t.lastName || ''} <br><span class="text-xs text-gray-400">(${t.gender || 'N/A'})</span></td>
-        <td>
-          <span class="badge badge-purple">${t.courseId || 'ITE-201'}</span>
-          <br><span class="text-xs font-semibold text-gray-700">${t.courseName || t.roleOfCourse || 'Web Development'}</span>
-        </td>
-        <td><span class="badge badge-blue">${t.classSection || 'ITE-Y2S2-A'}</span></td>
-        <td>Year ${t.year || 2} / Sem ${t.semester || 2}</td>
-        <td><strong>${t.building || 'STEM Building'}</strong><br><span class="text-xs text-gray-500">${t.roomNumber || 'Room 304'}</span></td>
+        <td>${t.first_name || ''} ${t.last_name || ''} <br><span class="text-xs text-gray-400">(${t.khmer_name || 'N/A'})</span></td>
+        <td>${t.gender || '-'}</td>
         <td>${t.phone || '-'}</td>
+        <td><strong>${t.office || '-'}</strong></td>
+        <td><span class="text-xs text-blue-600 font-medium">${t.email || '-'}</span></td>
         <td>
           <button class="btn btn-sm btn-edit" onclick="openModal(${idx})">Edit</button>
-          <button class="btn btn-sm btn-del" onclick="deleteRecord(${idx})">Delete</button>
+          <button class="btn btn-sm btn-del" onclick="deleteTeacher('${t.id}')">Delete</button>
         </td>
       </tr>
     `).join('');
   } 
   // TAB: STUDENTS
   else if (currentTab === 'students') {
-    head.innerHTML = `<tr><th>Student ID</th><th>Khmer Name</th><th>Latin Name</th><th>Gender</th><th>Class</th><th>Student Contact</th><th>Address</th><th>Parent Contact</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Student ID</th><th>Khmer Name</th><th>Latin Name</th><th>Gender</th><th>Class</th><th>Student Contact</th><th>Address</th><th>Email</th><th>Actions</th></tr>`;
     
     let list = (db.students || []).filter(s => 
-      ((s.id || '') + (s.batch || '') + (s.khmerName || '') + (s.firstName || '') + (s.lastName || '') + (s.phone || '') + (s.email || '') + (s.currentAddress || '') + (s.parentName || '')).toLowerCase().includes(search)
+      ((s.id || '') + (s.khmer_name || '') + (s.first_name || '') + (s.last_name || '') + (s.phone || '') + (s.current_address || '')).toLowerCase().includes(search)
     );
 
     if (selectedClass !== 'ALL') {
-      list = list.filter(s => s.classCode === selectedClass);
+      list = list.filter(s => s.class_code === selectedClass);
     }
 
     if (list.length === 0) {
@@ -148,58 +204,59 @@ function renderAdminTable() {
 
     body.innerHTML = list.map((s, idx) => `
       <tr>
-        <td><strong>${s.id}</strong> </td>
-        <td>${s.khmerName || '-'}</td>
-        <td>${s.firstName || ''} ${s.lastName || ''}</td>
+        <td><strong>${s.id}</strong></td>
+        <td>${s.khmer_name || '-'}</td>
+        <td>${s.first_name || ''} ${s.last_name || ''}</td>
         <td>${s.gender || '-'}</td>
-        <td><span class="badge">${s.classCode || 'ITE-Y2S2-A'}</span></td>
-        <td>${s.phone || '-'}<br><span class="text-xs text-blue-600">${s.email || ''}</span></td>
-        <td>${s.currentAddress || '-'}</td>
-        <td>${s.parentName || '-'}<br><span class="text-xs text-gray-500">${s.parentPhone || ''}</span></td>
+        <td><span class="badge">${s.class_code || '-'}</span></td>
+        <td>${s.phone || '-'}</td>
+        <td>${s.current_address || '-'}</td>
+        <td><span class="text-xs text-blue-600 font-medium">${s.email || '-'}</span></td>
         <td>
           <button class="btn btn-sm btn-edit" onclick="openModal(${idx})">Edit</button>
-          <button class="btn btn-sm btn-del" onclick="deleteRecord(${idx})">Delete</button>
+          <button class="btn btn-sm btn-del" onclick="deleteStudent('${s.id}')">Delete</button>
         </td>
       </tr>
     `).join('');
   }
   // TAB: CLASSES
   else if (currentTab === 'classes') {
-    head.innerHTML = `<tr><th>Section Code</th><th>Department</th><th>Term</th><th>Classroom</th><th>Shift</th><th>Instructor ID</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Section Code</th><th>College</th><th>Department</th><th>Term</th><th>Classroom</th><th>Shift</th><th>Max Students</th><th>Teacher ID</th><th>Actions</th></tr>`;
     
     const list = (db.classes || []).filter(c => 
-      ((c.sectionCode || '') + (c.teacherId || '') + (c.department || '')).toLowerCase().includes(search)
+      ((c.section_code || '') + (c.department || '') + (c.college || '') + (c.teacher_id || '')).toLowerCase().includes(search)
     );
 
     if (list.length === 0) {
-      body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">No class sections found.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-400">No class sections found.</td></tr>`;
       return;
     }
 
     body.innerHTML = list.map((c, idx) => `
       <tr>
-        <td><span class="clickable-link" onclick="openClassModal('${c.sectionCode}')">${c.sectionCode}</span></td>
-        <td>${c.department}</td>
+        <td><span class="clickable-link" onclick="openClassModal('${c.section_code}')"><strong>${c.section_code}</strong></span></td>
+        <td>${c.college || '-'}</td>
+        <td>${c.department || '-'}</td>
         <td>Year ${c.year} Sem ${c.semester}</td>
-        <td>${c.classroom}</td>
-        <td>${c.shift}</td>
-        <td>${c.teacherId}</td>
+        <td>${c.classroom || '-'}</td>
+        <td>${c.shift || '-'}</td>
+        <td>${c.max_students || '-'}</td>
+        <td>${c.teacher_id ? `<span class="badge" style="background:#e0f2fe; color:#0369a1;">${c.teacher_id}</span>` : '<span class="text-gray-400 text-xs">NULL</span>'}</td>
         <td>
-          <button class="btn btn-sm btn-view" onclick="openClassModal('${c.sectionCode}')">Roster</button>
+          <button class="btn btn-sm btn-view" onclick="openClassModal('${c.section_code}')">Roster</button>
           <button class="btn btn-sm btn-edit" onclick="openModal(${idx})">Edit</button>
-          <button class="btn btn-sm btn-del" onclick="deleteRecord(${idx})">Delete</button>
+          <button class="btn btn-sm btn-del" onclick="deleteClass('${c.section_code}')">Delete</button>
         </td>
       </tr>
     `).join('');
   }
   // TAB: COURSES
   else if (currentTab === 'courses') {
-    head.innerHTML = `<tr><th>Course ID</th><th>Course Name</th><th>Credits</th><th>Lecture/Lab Hours</th><th>Instructor ID</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Course ID</th><th>Course Name</th><th>Credits</th><th>Lecture/Lab Hours</th><th>Term</th><th>Actions</th></tr>`;
     
-    // Flatten courses from the segmented database structure
-    const allCourses = typeof window.getAllCoursesFlat === 'function' ? window.getAllCoursesFlat(db) : [];
+    const allCourses = window.getAllCoursesFlat(db);
     const list = allCourses.filter(c => 
-      ((c.courseId || '') + (c.courseName || '') + (c.instructorId || '')).toLowerCase().includes(search)
+      ((c.course_id || c.courseId || '') + (c.course_name || c.courseName || '')).toLowerCase().includes(search)
     );
 
     if (list.length === 0) {
@@ -207,119 +264,65 @@ function renderAdminTable() {
       return;
     }
 
-    body.innerHTML = list.map((c, idx) => `
+    body.innerHTML = list.map(c => `
       <tr>
-        <td><strong>${c.courseId}</strong></td>
-        <td>${c.courseName}</td>
+        <td><strong>${c.course_id || c.courseId}</strong></td>
+        <td>${c.course_name || c.courseName}</td>
         <td>${c.credit} Credits</td>
-        <td>${c.lectureHours}L / ${c.labHours}Lab (Yr ${c.year} Sem ${c.semester})</td>
-        <td>${c.instructorId}</td>
-        <td>
-          <button class="btn btn-sm btn-edit" onclick="openModal(${idx})">Edit</button>
-          <button class="btn btn-sm btn-del" onclick="deleteRecord(${idx})">Delete</button>
-        </td>
+        <td>${c.lecture_hours || c.lectureHours}L / ${c.lab_hours || c.labHours}Lab</td>
+        <td>Year ${c.year} Sem ${c.semester}</td>
+        <td>-</td>
       </tr>
     `).join('');
   }
   // TAB: GRADES
   else if (currentTab === 'grades') {
-    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class</th><th>Course ID</th><th>Raw Score</th><th>Status</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Student ID</th><th>Course ID</th><th>Score</th><th>Status</th></tr>`;
     
     let list = (db.grades || []).filter(g => 
-      ((g.studentId || '') + (g.courseId || '') + g.score).toString().toLowerCase().includes(search)
+      ((g.studentId || '') + (g.courseId || '') + (g.score || '')).toLowerCase().includes(search)
     );
 
-    if (selectedClass !== 'ALL') {
-      const enrolledIds = (db.students || []).filter(s => s.classCode === selectedClass).map(s => s.id);
-      list = list.filter(g => enrolledIds.includes(g.studentId));
-    }
-
     if (list.length === 0) {
-      body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">No grade records found.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-gray-400">No grade records found.</td></tr>`;
       return;
     }
 
-    body.innerHTML = list.map((g) => {
-      const student = (db.students || []).find(s => s.id === g.studentId) || { firstName: 'Unknown', lastName: '', classCode: '-' };
-      
-      return `
-        <tr>
-          <td><strong>${g.studentId}</strong></td>
-          <td>${student.firstName} ${student.lastName}</td>
-          <td><span class="badge">${student.classCode}</span></td>
-          <td><strong>${g.courseId}</strong></td>
-          <td><span class="font-bold text-gray-900">${g.score}</span></td>
-          <td><span class="badge" style="background:#f1f5f9; color:#475569;">${g.status || 'recorded'}</span></td>
-          <td>
-            <button class="btn btn-sm btn-edit" onclick="editGradeDirect('${g.studentId}', '${g.courseId}', ${g.score})">Edit</button>
-            <button class="btn btn-sm btn-del" onclick="deleteGradeDirect('${g.studentId}', '${g.courseId}')">Delete</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
+    body.innerHTML = list.map(g => `
+      <tr>
+        <td><strong>${g.studentId}</strong></td>
+        <td>${g.courseId}</td>
+        <td>${g.score}</td>
+        <td><span class="badge" style="background:#f1f5f9; color:#475569;">${g.status || 'recorded'}</span></td>
+      </tr>
+    `).join('');
   }
   // TAB: GPA
   else if (currentTab === 'gpa') {
-    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class Section</th><th>Total Credits</th><th>Cumulative GPA</th><th>Academic Status</th></tr>`;
+    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class Section</th><th>Academic Status</th></tr>`;
     
     let students = db.students || [];
     if (selectedClass !== 'ALL') {
-      students = students.filter(s => s.classCode === selectedClass);
+      students = students.filter(s => s.class_code === selectedClass);
     }
     
     students = students.filter(s => 
-      ((s.id || '') + (s.firstName || '') + (s.lastName || '') + (s.khmerName || '') + (s.classCode || '')).toLowerCase().includes(search)
+      ((s.id || '') + (s.first_name || '') + (s.last_name || '') + (s.class_code || '')).toLowerCase().includes(search)
     );
 
     if (students.length === 0) {
-      body.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No students available for GPA calculations.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-gray-400">No students available.</td></tr>`;
       return;
     }
 
-    const allCourses = typeof window.getAllCoursesFlat === 'function' ? window.getAllCoursesFlat(db) : [];
-
-    body.innerHTML = students.map(s => {
-      const sGrades = (db.grades || []).filter(g => g.studentId === s.id);
-      let totalCredits = 0;
-      let totalPoints = 0;
-
-      sGrades.forEach(g => {
-        const course = allCourses.find(c => c.courseId === g.courseId) || { credit: 3 };
-        const credit = course.credit;
-        // Simple GPA scale conversion estimation helper
-        const scoreVal = g.score || 0;
-        let point = 0;
-        if (scoreVal >= 85) point = 4.0;
-        else if (scoreVal >= 80) point = 3.5;
-        else if (scoreVal >= 70) point = 3.0;
-        else if (scoreVal >= 65) point = 2.5;
-        else if (scoreVal >= 50) point = 2.0;
-        else point = 0.0;
-        
-        totalCredits += credit;
-        totalPoints += (point * credit);
-      });
-
-      const gpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '--';
-      let statusBadge = '<span class="badge" style="background:#f1f5f9; color:#475569;">No Grades</span>';
-      if (gpa !== '--') {
-        const gpaNum = parseFloat(gpa);
-        if (gpaNum >= 3.5) statusBadge = '<span class="badge" style="background:#dcfce7; color:#15803d;">Honor Roll</span>';
-        else if (gpaNum >= 2.0) statusBadge = '<span class="badge" style="background:#dbeafe; color:#1d4ed8;">Good Standing</span>';
-        else statusBadge = '<span class="badge" style="background:#fee2e2; color:#b91c1c;">Academic Warning</span>';
-      }
-
-      return `
-        <tr>
-          <td><strong>${s.id}</strong></td>
-          <td>${s.firstName || ''} ${s.lastName || ''} (${s.khmerName || '-'})</td>
-          <td><span class="badge">${s.classCode || '-'}</span></td>
-          <td class="font-bold text-gray-700">${totalCredits}</td>
-          <td class="font-extrabold text-blue-700 text-base">${gpa}</td>
-          <td>${statusBadge}</td>
-        </tr>
-      `;
-    }).join('');
+    body.innerHTML = students.map(s => `
+      <tr>
+        <td><strong>${s.id}</strong></td>
+        <td>${s.first_name || ''} ${s.last_name || ''} (${s.khmer_name || '-'})</td>
+        <td><span class="badge">${s.class_code || '-'}</span></td>
+        <td><span class="badge" style="background:#dbeafe; color:#1d4ed8;">Active Student</span></td>
+      </tr>
+    `).join('');
   }
 }
 
@@ -334,27 +337,62 @@ function openModal(editIdx = null) {
   if (currentTab === 'teachers') {
     const item = editIdx !== null ? db.teachers[editIdx] : {};
     modalTitle.textContent = editIdx !== null ? 'Edit Teacher Record' : 'Add New Teacher';
+    
+    fields.style.display = 'grid';
+    fields.style.gridTemplateColumns = '1fr 1fr';
+    fields.style.gap = '12px';
+
     fields.innerHTML = `
-      <div class="form-row">
-        <div class="form-group"><label>Teacher ID</label><input type="text" id="m-tid" value="${item.id || ''}" required></div>
-        <div class="form-group"><label>Gender</label>
-          <select id="m-tgender">
-            <option ${item.gender === 'Male' ? 'selected' : ''}>Male</option>
-            <option ${item.gender === 'Female' ? 'selected' : ''}>Female</option>
-          </select>
-        </div>
+      <div class="form-group">
+        <label>Teacher ID</label>
+        <input type="text" id="m-tid" value="${item.id || ''}" ${editIdx !== null ? 'readonly' : ''} required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>First Name</label><input type="text" id="m-tfname" value="${item.firstName || ''}" required></div>
-        <div class="form-group"><label>Last Name</label><input type="text" id="m-tlname" value="${item.lastName || ''}" required></div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="m-tpass" value="${item.password || '123456'}" required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Role of Course / Discipline</label><input type="text" id="m-trole" value="${item.roleOfCourse || ''}" required></div>
-        <div class="form-group"><label>Phone Number</label><input type="text" id="m-tphone" value="${item.phone || ''}" required></div>
+      <div class="form-group">
+        <label>First Name</label>
+        <input type="text" id="m-tfname" value="${item.first_name || ''}" required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Birthplace</label><input type="text" id="m-tpob" value="${item.pob || ''}"></div>
-        <div class="form-group"><label>Office Room / Building</label><input type="text" id="m-toffice" value="${item.office || ''}"></div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input type="text" id="m-tlname" value="${item.last_name || ''}" required>
+      </div>
+      <div class="form-group">
+        <label>Khmer Name</label>
+        <input type="text" id="m-tkname" value="${item.khmer_name || ''}">
+      </div>
+      <div class="form-group">
+        <label>Gender</label>
+        <select id="m-tgender">
+          <option value="Male" ${item.gender === 'Male' ? 'selected' : ''}>Male</option>
+          <option value="Female" ${item.gender === 'Female' ? 'selected' : ''}>Female</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Date of Birth (YY/MM/DD)</label>
+        <input type="date" id="m-tdob" pattern="\\d{2}/\\d{2}/\\d{2}" placeholder="YY/MM/DD" value="${item.dob || ''}">
+      </div>
+      <div class="form-group">
+        <label>Place of Birth</label>
+        <input type="text" id="m-tpob" value="${item.pob || ''}">
+      </div>
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="text" id="m-tphone" value="${item.phone || ''}">
+      </div>
+      <div class="form-group">
+        <label>Office</label>
+        <input type="text" id="m-toffice" value="${item.office || ''}">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Email</label>
+        <input type="email" id="m-temail" value="${item.email || ''}">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Current Address</label>
+        <input type="text" id="m-taddress" value="${item.current_address || ''}">
       </div>
     `;
   }
@@ -363,93 +401,151 @@ function openModal(editIdx = null) {
     modalTitle.textContent = editIdx !== null ? 'Edit Student Record' : 'Add New Student';
     
     const classOptions = (db.classes && db.classes.length > 0)
-      ? db.classes.map(c => `<option value="${c.sectionCode}" ${item.classCode === c.sectionCode ? 'selected' : ''}>${c.sectionCode}</option>`).join('')
-      : `<option value="ITE-Y2S2-A" ${item.classCode === 'ITE-Y2S2-A' ? 'selected' : ''}>ITE-Y2S2-A</option>`;
+      ? db.classes.map(c => `<option value="${c.section_code}" ${item.class_code === c.section_code ? 'selected' : ''}>${c.section_code}</option>`).join('')
+      : `<option value="">No Classes Found</option>`;
+
+    fields.style.display = 'grid';
+    fields.style.gridTemplateColumns = '1fr 1fr';
+    fields.style.gap = '12px';
 
     fields.innerHTML = `
-      <div class="form-row">
-        <div class="form-group"><label>Student ID (អត្តលេខ)</label><input type="text" id="m-sid" value="${item.id || ''}" required></div>
-        <div class="form-group"><label>Khmer Name (គោត្តនាម-នាម)</label><input type="text" id="m-kname" value="${item.khmerName || ''}" required></div>
+      <div class="form-group">
+        <label>Student ID</label>
+        <input type="text" id="m-sid" value="${item.id || ''}" ${editIdx !== null ? 'readonly' : ''} required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>First Name (Latin)</label><input type="text" id="m-sfname" value="${item.firstName || ''}" required></div>
-        <div class="form-group"><label>Last Name (Latin)</label><input type="text" id="m-slname" value="${item.lastName || ''}" required></div>
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="m-spass" value="${item.password || '123456'}" required>
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Gender (ភេទ)</label>
-          <select id="m-sgender">
-            <option value="ស្រី" ${item.gender === 'ស្រី' ? 'selected' : ''}>ស្រី (Female)</option>
-            <option value="ប្រុស" ${item.gender === 'ប្រុស' ? 'selected' : ''}>ប្រុស (Male)</option>
-          </select>
-        </div>
-        <div class="form-group"><label>Date of Birth</label><input type="date" id="m-sdob" value="${item.dob || ''}" required></div>
+      <div class="form-group">
+        <label>Gender</label>
+        <select id="m-sgender">
+          <option value="Male" ${item.gender === 'Male' ? 'selected' : ''}>Male</option>
+          <option value="Female" ${item.gender === 'Female' ? 'selected' : ''}>Female</option>
+        </select>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Student Phone</label><input type="text" id="m-sphone" value="${item.phone || ''}"></div>
-        <div class="form-group"><label>Place of Birth</label><input type="text" id="m-spob" value="${item.pob || ''}"></div>
+      <div class="form-group">
+        <label>Khmer Name</label>
+        <input type="text" id="m-kname" value="${item.khmer_name || ''}">
       </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Class Section (ថ្នាក់សិក្សា)</label>
-          <select id="m-sclass">${classOptions}</select>
-        </div>
-        <div class="form-group"><label>Current Address</label><input type="text" id="m-saddress" value="${item.currentAddress || ''}" required></div>
+      <div class="form-group">
+        <label>First Name</label>
+        <input type="text" id="m-sfname" value="${item.first_name || ''}" required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Parent Name</label><input type="text" id="m-sparent" value="${item.parentName || ''}" required></div>
-        <div class="form-group"><label>Parent Phone</label><input type="text" id="m-sparentphone" value="${item.parentPhone || ''}" required></div>
+      <div class="form-group">
+        <label>Last Name</label>
+        <input type="text" id="m-slname" value="${item.last_name || ''}" required>
+      </div>
+      <div class="form-group">
+        <label>Class Section</label>
+        <select id="m-sclass">${classOptions}</select>
+      </div>
+      <div class="form-group">
+        <label>Phone Number</label>
+        <input type="text" id="m-sphone" value="${item.phone || ''}">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="m-semail" value="${item.email || ''}">
+      </div>
+      <div class="form-group">
+        <label>Date of Birth</label>
+        <input type="date" id="m-sdob" value="${item.dob || ''}">
+      </div>
+      <div class="form-group">
+        <label>Place of Birth (POB)</label>
+        <input type="text" id="m-spob" value="${item.pob || ''}">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Current Address</label>
+        <input type="text" id="m-saddress" value="${item.current_address || ''}">
+      </div>
+      <div class="form-group">
+        <label>Father Name</label>
+        <input type="text" id="m-fatherName" value="${item.father_name || ''}">
+      </div>
+      <div class="form-group">
+        <label>Father Contact</label>
+        <input type="text" id="m-fatherContact" value="${item.father_contact || ''}">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Father Current Address</label>
+        <input type="text" id="m-fatherCurrentAddress" value="${item.father_current_address || ''}">
+      </div>
+      <div class="form-group">
+        <label>Mother Name</label>
+        <input type="text" id="m-motherName" value="${item.mother_name || ''}">
+      </div>
+      <div class="form-group">
+        <label>Mother Contact</label>
+        <input type="text" id="m-motherContact" value="${item.mother_contact || ''}">
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Mother Current Address</label>
+        <input type="text" id="m-motherCurrentAddress" value="${item.mother_current_address || ''}">
       </div>
     `;
   }
   else if (currentTab === 'classes') {
     const item = editIdx !== null ? db.classes[editIdx] : {};
-    modalTitle.textContent = editIdx !== null ? 'Edit Class Section' : 'Add Class Section';
-    const teacherOptions = (db.teachers || []).map(t => `<option value="${t.id}" ${item.teacherId === t.id ? 'selected' : ''}>${t.firstName} ${t.lastName} (${t.id})</option>`).join('');
+    modalTitle.textContent = editIdx !== null ? 'Edit Class Section' : 'Add New Class Section';
+    
+    const teacherOptions = (db.teachers && db.teachers.length > 0)
+      ? `<option value="">-- None (NULL) --</option>` + db.teachers.map(t => `<option value="${t.id}" ${item.teacher_id === t.id ? 'selected' : ''}>${t.id} - ${t.first_name || ''} ${t.last_name || ''}</option>`).join('')
+      : `<option value="">No Teachers Found</option>`;
+
+    fields.style.display = 'grid';
+    fields.style.gridTemplateColumns = '1fr 1fr';
+    fields.style.gap = '12px';
 
     fields.innerHTML = `
-      <div class="form-row">
-        <div class="form-group"><label>Section Code</label><input type="text" id="m-ccode" value="${item.sectionCode || ''}" required placeholder="e.g. ITE-Y2S2-A"></div>
-        <div class="form-group"><label>Department</label><input type="text" id="m-cdept" value="${item.department || 'Information Technology Engineering'}" required></div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Section Code</label>
+        <input type="text" id="m-sectionCode" value="${item.section_code || ''}" ${editIdx !== null ? 'readonly' : ''} placeholder="e.g. ITE-Y1S1-A" required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Year</label><input type="number" min="1" max="4" id="m-cyear" value="${item.year || 2}" required></div>
-        <div class="form-group"><label>Semester</label><input type="number" min="1" max="2" id="m-csem" value="${item.semester || 2}" required></div>
+      <div class="form-group">
+        <label>College</label>
+        <input type="text" id="m-college" value="${item.college || 'វិស្វកម្ម'}" placeholder="e.g. វិស្វកម្ម" required>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Classroom</label><input type="text" id="m-croom" value="${item.classroom || 'Lab 4, STEM Bldg'}" required></div>
-        <div class="form-group"><label>Shift</label>
-          <select id="m-cshift">
-            <option ${item.shift === 'Morning' ? 'selected' : ''}>Morning</option>
-            <option ${item.shift === 'Afternoon' ? 'selected' : ''}>Afternoon</option>
-          </select>
-        </div>
+      <div class="form-group">
+        <label>Department</label>
+        <input type="text" id="m-department" value="${item.department || 'Information Technology Engineering'}" required>
       </div>
-      <div class="form-group"><label>Assigned Teacher ID</label><select id="m-cteacher">${teacherOptions}</select></div>
-    `;
-  }
-  else if (currentTab === 'courses') {
-    const allCourses = typeof window.getAllCoursesFlat === 'function' ? window.getAllCoursesFlat(db) : [];
-    const item = editIdx !== null ? allCourses[editIdx] : {};
-    modalTitle.textContent = editIdx !== null ? 'Edit Course' : 'Add New Course';
-    const teacherOptions = (db.teachers || []).map(t => `<option value="${t.id}" ${item.instructorId === t.id ? 'selected' : ''}>${t.firstName} ${t.lastName} (${t.id})</option>`).join('');
-
-    fields.innerHTML = `
-      <div class="form-row">
-        <div class="form-group"><label>Course ID</label><input type="text" id="m-crsid" value="${item.courseId || ''}" required placeholder="e.g. PROG-202"></div>
-        <div class="form-group"><label>Course Name</label><input type="text" id="m-crsname" value="${item.courseName || ''}" required></div>
+      <div class="form-group">
+        <label>Year</label>
+        <select id="m-classYear">
+          <option value="1" ${item.year === 1 ? 'selected' : ''}>Year 1</option>
+          <option value="2" ${item.year === 2 ? 'selected' : ''}>Year 2</option>
+          <option value="3" ${item.year === 3 ? 'selected' : ''}>Year 3</option>
+          <option value="4" ${item.year === 4 ? 'selected' : ''}>Year 4</option>
+        </select>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Credit Hours</label><input type="number" step="0.5" id="m-crscredit" value="${item.credit || 3.0}" required></div>
-        <div class="form-group"><label>Lecture Hours</label><input type="number" step="0.5" id="m-crslec" value="${item.lectureHours || 1.5}" required></div>
+      <div class="form-group">
+        <label>Semester</label>
+        <select id="m-classSem">
+          <option value="1" ${item.semester === 1 ? 'selected' : ''}>Semester 1</option>
+          <option value="2" ${item.semester === 2 ? 'selected' : ''}>Semester 2</option>
+        </select>
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Lab Hours</label><input type="number" step="0.5" id="m-crslab" value="${item.labHours || 2}" required></div>
-        <div class="form-group"><label>Year (1-4)</label><input type="number" min="1" max="4" id="m-crsyear" value="${item.year || 2}" required></div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Classroom</label>
+        <input type="text" id="m-classroom" value="${item.classroom || ''}" placeholder="e.g. Lab 2, STEM Bldg">
       </div>
-      <div class="form-row">
-        <div class="form-group"><label>Semester (1-2)</label><input type="number" min="1" max="2" id="m-crssem" value="${item.semester || 2}" required></div>
-        <div class="form-group"><label>Instructor ID</label><select id="m-crsteacher">${teacherOptions}</select></div>
+      <div class="form-group">
+        <label>Shift</label>
+        <select id="m-classShift">
+          <option value="Morning" ${item.shift === 'Morning' ? 'selected' : ''}>Morning</option>
+          <option value="Afternoon" ${item.shift === 'Afternoon' ? 'selected' : ''}>Afternoon</option>
+          <option value="Evening" ${item.shift === 'Evening' ? 'selected' : ''}>Evening</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Max Students</label>
+        <input type="number" id="m-maxStudents" value="${item.max_students || 40}" required>
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1;">
+        <label>Assigned Teacher (Advisor/Coordinator)</label>
+        <select id="m-teacherId">${teacherOptions}</select>
       </div>
     `;
   }
@@ -461,185 +557,187 @@ function closeModal() {
   document.getElementById('modal')?.classList.remove('active'); 
 }
 
-function handleFormSubmit(e) {
+async function handleFormSubmit(e) {
   e.preventDefault();
-  const db = safeGetDB();
 
   if (currentTab === 'teachers') {
     const rec = {
       id: document.getElementById('m-tid').value,
-      firstName: document.getElementById('m-tfname').value,
-      lastName: document.getElementById('m-tlname').value,
+      password: document.getElementById('m-tpass').value,
+      first_name: document.getElementById('m-tfname').value,
+      last_name: document.getElementById('m-tlname').value,
+      khmer_name: document.getElementById('m-tkname').value,
       gender: document.getElementById('m-tgender').value,
-      phone: document.getElementById('m-tphone').value,
-      roleOfCourse: document.getElementById('m-trole').value,
+      dob: document.getElementById('m-tdob').value,
       pob: document.getElementById('m-tpob').value,
-      office: document.getElementById('m-toffice').value
+      phone: document.getElementById('m-tphone').value,
+      office: document.getElementById('m-toffice').value,
+      email: document.getElementById('m-temail').value,
+      current_address: document.getElementById('m-taddress').value
     };
-    if (editIndex !== null) db.teachers[editIndex] = { ...db.teachers[editIndex], ...rec };
-    else { db.teachers = db.teachers || []; db.teachers.push(rec); }
+
+    const url = editIndex !== null 
+      ? `http://localhost:3000/api/teachers/${rec.id}` 
+      : 'http://localhost:3000/api/teachers';
+    const method = editIndex !== null ? 'PUT' : 'POST';
+
+    const response = await fetch(url, {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rec)
+    });
+
+    if (response.ok) {
+      closeModal();
+      await fetchServerData();
+    } else {
+      const err = await response.json();
+      alert(err.error || 'Operation failed');
+    }
   }
   else if (currentTab === 'students') {
     const rec = {
       id: document.getElementById('m-sid').value,
-      khmerName: document.getElementById('m-kname').value,
-      firstName: document.getElementById('m-sfname').value,
-      lastName: document.getElementById('m-slname').value,
+      password: document.getElementById('m-spass').value,
+      khmer_name: document.getElementById('m-kname').value,
+      first_name: document.getElementById('m-sfname').value,
+      last_name: document.getElementById('m-slname').value,
       gender: document.getElementById('m-sgender').value,
       dob: document.getElementById('m-sdob').value,
-      phone: document.getElementById('m-sphone').value,
       pob: document.getElementById('m-spob').value,
-      classCode: document.getElementById('m-sclass').value,
-      currentAddress: document.getElementById('m-saddress').value,
-      parentName: document.getElementById('m-sparent').value,
-      parentPhone: document.getElementById('m-sparentphone').value,
-      status: "Active",
-      enrolledDate: new Date().toISOString().split('T')[0]
+      phone: document.getElementById('m-sphone').value,
+      email: document.getElementById('m-semail').value,
+      class_code: document.getElementById('m-sclass').value,
+      current_address: document.getElementById('m-saddress').value,
+      father_name: document.getElementById('m-fatherName').value,
+      father_current_address: document.getElementById('m-fatherCurrentAddress').value,
+      father_contact: document.getElementById('m-fatherContact').value,
+      mother_name: document.getElementById('m-motherName').value,
+      mother_current_address: document.getElementById('m-motherCurrentAddress').value,
+      mother_contact: document.getElementById('m-motherContact').value,
+      status: 'Active'
     };
-    if (editIndex !== null) db.students[editIndex] = { ...db.students[editIndex], ...rec };
-    else { db.students = db.students || []; db.students.push(rec); }
+
+    const url = editIndex !== null 
+      ? `http://localhost:3000/api/students/${rec.id}` 
+      : 'http://localhost:3000/api/students';
+    const method = editIndex !== null ? 'PUT' : 'POST';
+
+    const response = await fetch(url, {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rec)
+    });
+
+    if (response.ok) {
+      closeModal();
+      await fetchServerData();
+    } else {
+      const err = await response.json();
+      alert(err.error || 'Operation failed');
+    }
   }
   else if (currentTab === 'classes') {
     const rec = {
-      sectionCode: document.getElementById('m-ccode').value,
-      college: "វិស្វកម្ម",
-      department: document.getElementById('m-cdept').value,
-      year: parseInt(document.getElementById('m-cyear').value) || 1,
-      semester: parseInt(document.getElementById('m-csem').value) || 1,
-      classroom: document.getElementById('m-croom').value,
-      shift: document.getElementById('m-cshift').value,
-      maxStudents: 40,
-      teacherId: document.getElementById('m-cteacher').value
-    };
-    if (editIndex !== null) db.classes[editIndex] = { ...db.classes[editIndex], ...rec };
-    else { db.classes = db.classes || []; db.classes.push(rec); }
-    populateClassFilter();
-  }
-  else if (currentTab === 'courses') {
-    const yr = parseInt(document.getElementById('m-crsyear').value) || 1;
-    const sem = parseInt(document.getElementById('m-crssem').value) || 1;
-    const keyMap = {
-      "1-1": "year1SemesterI", "1-2": "year1SemesterII",
-      "2-1": "year2SemesterI", "2-2": "year2SemesterII",
-      "3-1": "year3SemesterI", "3-2": "year3SemesterII",
-      "4-1": "year4SemesterI", "4-2": "year4SemesterII"
-    };
-    const targetKey = keyMap[`${yr}-${sem}`] || "year2SemesterII";
-    if (!db.courses[targetKey]) db.courses[targetKey] = [];
-
-    const rec = {
-      courseId: document.getElementById('m-crsid').value,
-      courseName: document.getElementById('m-crsname').value,
-      credit: parseFloat(document.getElementById('m-crscredit').value) || 3.0,
-      lectureHours: parseFloat(document.getElementById('m-crslec').value) || 1.5,
-      labHours: parseFloat(document.getElementById('m-crslab').value) || 2,
-      instructorId: document.getElementById('m-crsteacher').value
+      section_code: document.getElementById('m-sectionCode').value.trim(),
+      college: document.getElementById('m-college').value.trim(),
+      department: document.getElementById('m-department').value.trim(),
+      classroom: document.getElementById('m-classroom').value.trim(),
+      year: parseInt(document.getElementById('m-classYear').value, 10),
+      semester: parseInt(document.getElementById('m-classSem').value, 10),
+      shift: document.getElementById('m-classShift').value,
+      max_students: parseInt(document.getElementById('m-maxStudents').value, 10) || 40,
+      teacher_id: document.getElementById('m-teacherId').value || null
     };
 
-    if (editIndex !== null) {
-      // Find and update across flattened or segmented array
-      const allCourses = window.getAllCoursesFlat(db);
-      const target = allCourses[editIndex];
-      if (target) {
-        const oldKey = keyMap[`${target.year}-${target.semester}`];
-        db.courses[oldKey] = db.courses[oldKey].filter(c => c.courseId !== target.courseId);
-        db.courses[targetKey].push(rec);
-      }
+    const url = editIndex !== null 
+      ? `http://localhost:3000/api/classes/${rec.section_code}` 
+      : 'http://localhost:3000/api/classes';
+    const method = editIndex !== null ? 'PUT' : 'POST';
+
+    const response = await fetch(url, {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rec)
+    });
+
+    if (response.ok) {
+      closeModal();
+      await fetchServerData();
     } else {
-      db.courses[targetKey].push(rec);
-    }
-  }
-
-  safeSaveDB(db);
-  closeModal();
-  renderAdminTable();
-}
-
-function deleteRecord(idx) {
-  if (!confirm("Are you sure you want to delete this record?")) return;
-  const db = safeGetDB();
-  if (currentTab === 'teachers' && db.teachers) db.teachers.splice(idx, 1);
-  else if (currentTab === 'students' && db.students) db.students.splice(idx, 1);
-  else if (currentTab === 'classes' && db.classes) { db.classes.splice(idx, 1); populateClassFilter(); }
-  else if (currentTab === 'courses' && db.courses) {
-    const allCourses = window.getAllCoursesFlat(db);
-    const target = allCourses[idx];
-    if (target) {
-      const keyMap = {
-        "1-1": "year1SemesterI", "1-2": "year1SemesterII",
-        "2-1": "year2SemesterI", "2-2": "year2SemesterII",
-        "3-1": "year3SemesterI", "3-2": "year3SemesterII",
-        "4-1": "year4SemesterI", "4-2": "year4SemesterII"
-      };
-      const key = keyMap[`${target.year}-${target.semester}`];
-      if (key && db.courses[key]) {
-        db.courses[key] = db.courses[key].filter(c => c.courseId !== target.courseId);
-      }
-    }
-  }
-  
-  safeSaveDB(db);
-  renderAdminTable();
-}
-
-function editGradeDirect(studentId, courseId, currentScore) {
-  const newScore = prompt("Enter new score (0-100):", currentScore);
-  if (newScore !== null && !isNaN(newScore) && newScore.trim() !== '') {
-    const scoreNum = parseFloat(newScore);
-    if (scoreNum >= 0 && scoreNum <= 100) {
-      const db = safeGetDB();
-      const gradeObj = (db.grades || []).find(g => g.studentId === studentId && g.courseId === courseId);
-      if (gradeObj) {
-        gradeObj.score = scoreNum;
-        safeSaveDB(db);
-        renderAdminTable();
-      }
-    } else {
-      alert("Score must be between 0 and 100.");
+      const err = await response.json();
+      alert(err.error || 'Operation failed');
     }
   }
 }
 
-function deleteGradeDirect(studentId, courseId) {
-  if (confirm("Delete this grade entry?")) {
-    const db = safeGetDB();
-    db.grades = (db.grades || []).filter(g => !(g.studentId === studentId && g.courseId === courseId));
-    safeSaveDB(db);
-    renderAdminTable();
+async function deleteStudent(studentId) {
+  if (!confirm("Are you sure you want to delete this student?")) return;
+
+  const response = await fetch(`http://localhost:3000/api/students/${studentId}`, {
+    method: 'DELETE'
+  });
+
+  if (response.ok) {
+    await fetchServerData();
+  } else {
+    alert('Failed to delete student.');
+  }
+}
+
+async function deleteTeacher(teacherId) {
+  if (!confirm("Are you sure you want to delete this teacher?")) return;
+
+  const response = await fetch(`http://localhost:3000/api/teachers/${teacherId}`, {
+    method: 'DELETE'
+  });
+
+  if (response.ok) {
+    await fetchServerData();
+  } else {
+    alert('Failed to delete teacher.');
+  }
+}
+
+async function deleteClass(sectionCode) {
+  if (!confirm(`Are you sure you want to delete class section ${sectionCode}?`)) return;
+
+  const response = await fetch(`http://localhost:3000/api/classes/${sectionCode}`, {
+    method: 'DELETE'
+  });
+
+  if (response.ok) {
+    await fetchServerData();
+  } else {
+    alert('Failed to delete class section.');
   }
 }
 
 function openClassModal(sectionCode) {
   const db = safeGetDB();
-  const classObj = (db.classes || []).find(c => c.sectionCode === sectionCode);
-  const studentsInClass = (db.students || []).filter(s => s.classCode === sectionCode);
-  const teacher = classObj ? (db.teachers || []).find(t => t.id === classObj.teacherId) : null;
+  const classObj = (db.classes || []).find(c => c.section_code === sectionCode);
+  const studentsInClass = (db.students || []).filter(s => s.class_code === sectionCode);
 
   const titleElem = document.getElementById('cd-khmer-title');
   const subElem = document.getElementById('cd-teacher-sub');
   if (titleElem) titleElem.textContent = `បញ្ជីឈ្មោះនិស្សិតថ្នាក់ - ${sectionCode}`;
   if (subElem) {
-    subElem.textContent = classObj 
-      ? `លោកគ្រូ/អ្នកគ្រូទទួលបន្ទុក: ${teacher ? teacher.firstName + ' ' + teacher.lastName : classObj.teacherId} | បន្ទប់: ${classObj.classroom} (${classObj.shift})` 
-      : '';
+    subElem.textContent = classObj ? `បន្ទប់: ${classObj.classroom} (${classObj.shift}) | College: ${classObj.college || '-'}` : '';
   }
 
   const listTbody = document.getElementById('cd-student-list');
   if (listTbody) {
     if (studentsInClass.length === 0) {
-      listTbody.innerHTML = `<tr><td colspan="9" class="text-center py-4">គ្មានទិន្នន័យនិស្សិតក្នុងថ្នាក់នេះទេ</td></tr>`;
+      listTbody.innerHTML = `<tr><td colspan="6" class="text-center py-4">គ្មានទិន្នន័យនិស្សិតក្នុងថ្នាក់នេះទេ</td></tr>`;
     } else {
       listTbody.innerHTML = studentsInClass.map((s, i) => `
         <tr>
           <td>${i + 1}</td>
           <td><strong>${s.id}</strong></td>
-          <td>${s.khmerName || '-'}</td>
-          <td>${s.firstName || ''} ${s.lastName || ''}</td>
+          <td>${s.khmer_name || '-'}</td>
+          <td>${s.first_name || ''} ${s.last_name || ''}</td>
           <td>${s.gender || '-'}</td>
-          <td>${s.phone || '-'}</td>
-          <td>${s.currentAddress || '-'}</td>
-          <td>${s.parentName || '-'}</td>
-          <td>${s.parentPhone || '-'}</td>
+          <td>${s.email || '-'}</td>
         </tr>
       `).join('');
     }
@@ -654,6 +752,5 @@ function closeClassModal() {
 
 // Initial Load
 document.addEventListener('DOMContentLoaded', () => {
-  populateClassFilter();
-  renderAdminTable();
+  fetchServerData();
 });

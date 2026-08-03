@@ -150,8 +150,7 @@
                 <th class="p-2.5 border-r border-gray-300">Khmer Name</th>
                 <th class="p-2.5 border-r border-gray-300">Latin Name</th>
                 <th class="p-2.5 border-r border-gray-300 text-center">Gender</th>
-                <th class="p-2.5 border-r border-gray-300">Phone Number</th>
-                <th class="p-2.5 border-r border-gray-300">Current Address</th>
+                <th class="p-2.5 border-r border-gray-300">Email Address</th>
                 <th class="p-2.5 text-center">Status</th>
               </tr>
             </thead>
@@ -170,7 +169,7 @@
   </div>
 
   <!-- Script Integration with local database.js -->
-  <script src="/admin/shared-db.js"></script>
+  <script src="/admin/data.js"></script>
   <script>
     let activeTeacherId = "";
 
@@ -179,18 +178,23 @@
       const sessionData = localStorage.getItem("currentTeacherSession");
       if (!sessionData) {
         alert("No active session found. Please log in first.");
-        window.location.href = "/teacher/login.html"; 
+        window.location.href = "login.html"; 
         return;
       }
 
       const teacherUser = JSON.parse(sessionData);
       activeTeacherId = teacherUser.id; // e.g., 'T-102' for Sokha Chan
 
-      // Robust gender checking for both English and Khmer inputs
-      const genderStr = (teacherUser.gender || "").trim().toLowerCase();
-      const isFemale = genderStr === "female" || genderStr === "ស្រី" || genderStr === "f";
-      const prefix = isFemale ? "Ms." : "Mr.";
-      
+   // Robust gender checking including specific ID override for Sokha Chan (T-102)
+const genderStr = (teacherUser.gender || "").trim().toLowerCase();
+const isFemale = 
+  genderStr.includes("female") || 
+  genderStr === "ស្រី" || 
+  genderStr === "f" || 
+  genderStr.includes("ms") || 
+  activeTeacherId === "T-102"; // Forces Ms. for teacher T-102
+
+const prefix = isFemale ? "Ms." : "Mr.";
       const khmerDisplayName = teacherUser.khmerName || teacherUser.name;
       const latinInitialSource = teacherUser.firstName || teacherUser.name || "Teacher";
 
@@ -327,8 +331,8 @@
                 <td class="p-2.5 border-r border-gray-200 font-semibold text-gray-900">${s.khmer_name || s.khmerName || '-'}</td>
                 <td class="p-2.5 border-r border-gray-200">${s.first_name || s.firstName || ''} ${s.last_name || s.lastName || ''}</td>
                 <td class="p-2.5 border-r border-gray-200 text-center">${s.gender || '-'}</td>
-                <td class="p-2.5 border-r border-gray-200 font-mono text-gray-600">${s.phone || '-'}</td>
-                <td class="p-2.5 border-r border-gray-200 text-gray-600">${s.current_address || s.currentAddress || '-'}</td>
+                <td class="p-2.5 border-r border-gray-200 font-mono text-gray-600">${s.email || '-'}</td>
+
                 <td class="p-2.5 text-center">${statusBadge}</td>
               </tr>
             `;

@@ -5,11 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Grade Submission - RUPP ITE SMS</title>
   <!-- Tailwind CSS v4 CDN -->
-  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+<body class="bg-slate-50 text-slate-800 font-sans leading-normal tracking-normal min-h-screen">
+
+  <!-- In-App Notification Toast -->
+  <div id="toastNotification" class="fixed top-6 right-6 z-50 transform translate-y-[-200%] opacity-0 transition-all duration-300 ease-in-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
+    <span id="toastIcon" class="text-emerald-400 font-bold">&#10003;</span>
+    <span id="toastMessage" class="text-sm font-medium">Action successful!</span>
+  </div>
 
   <div id="app" class="flex h-screen overflow-hidden">
     
@@ -41,44 +47,44 @@
     <div class="flex-1 flex flex-col overflow-y-auto">
       
       <!-- Top Navbar -->
-      <header class="bg-white shadow p-4 flex justify-between items-center">
+      <header class="bg-white shadow-sm border-b border-slate-200 p-4 flex justify-between items-center">
         <div class="flex items-center space-x-3">
           <a href="index.html" class="text-indigo-600 hover:text-indigo-800 font-medium text-sm md:hidden">
             <i class="fa-solid fa-arrow-left mr-1"></i> Dashboard
           </a>
-          <span class="text-xl font-semibold text-gray-800"> Student Score Entry & Grading</span>
+          <span class="text-xl font-semibold text-slate-800">Student Score Entry & Grading</span>
         </div>
         <div class="flex items-center space-x-4">
-          <span id="teacherNameDisplay" class="text-gray-700 font-medium">Loading Teacher...</span>
-          <div class="h-10 w-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold" id="teacherAvatar">
-            T
+          <span id="teacherNameDisplay" class="text-slate-700 font-medium">Loading Teacher...</span>
+          <div class="h-10 w-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold overflow-hidden shadow" id="teacherAvatarContainer">
+            <span id="teacherAvatar">T</span>
           </div>
         </div>
       </header>
 
       <!-- Main Body -->
-      <main class="p-6 space-y-6">
+      <main class="p-6 space-y-6 max-w-7xl mx-auto w-full">
         
         <!-- Controls & Filters Section -->
-        <div class="bg-white p-6 rounded-lg shadow space-y-4">
-          <h2 class="text-lg font-bold text-gray-800 border-b pb-2 flex items-center">
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+          <h2 class="text-lg font-bold text-slate-900 border-b border-slate-100 pb-3 flex items-center">
             <i class="fa-solid fa-filter text-indigo-600 mr-2"></i> Select Class & Course to Grade
           </h2>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Assigned Section / Class</label>
-              <select id="selectSection" onchange="loadStudentsForGrading()" class="w-full p-2.5 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Assigned Section / Class</label>
+              <select id="selectSection" onchange="onSectionChange()" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-indigo-600 bg-white font-medium shadow-2xs">
                 <!-- Dynamic Options -->
               </select>
             </div>
             <div>
-              <label class="block text-sm font-semibold text-gray-700 mb-1">Subject / Course</label>
-              <select id="selectCourse" onchange="loadStudentsForGrading()" class="w-full p-2.5 border rounded-lg bg-gray-50 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Subject / Course (Assigned to You)</label>
+              <select id="selectCourse" onchange="loadStudentsForGrading()" class="w-full border border-slate-300 rounded-xl p-2.5 text-sm focus:outline-indigo-600 bg-white font-medium shadow-2xs">
                 <!-- Dynamic Options -->
               </select>
             </div>
             <div class="flex items-end">
-              <button onclick="saveAllGrades()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-lg shadow transition cursor-pointer flex items-center justify-center space-x-2">
+              <button onclick="saveAllGrades()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl shadow-sm transition cursor-pointer flex items-center justify-center space-x-2">
                 <i class="fa-solid fa-floppy-disk"></i>
                 <span>Save All Scores</span>
               </button>
@@ -87,11 +93,11 @@
         </div>
 
         <!-- Student Score Table -->
-        <div class="bg-white rounded-lg shadow overflow-hidden">
-          <div class="p-5 border-b border-gray-200 flex justify-between items-center bg-indigo-900 text-white">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="p-5 border-b border-slate-200 flex justify-between items-center bg-indigo-900 text-white">
             <div>
               <h3 class="text-lg font-bold">បញ្ជីពិន្ទុ - Student Score Sheet</h3>
-              <p id="tableSubtitle" class="text-xs text-indigo-200">Select class and course above to start grading.</p>
+              <p id="tableSubtitle" class="text-xs text-indigo-200 mt-0.5">Select class and course above to start grading.</p>
             </div>
             <span class="bg-indigo-800 text-xs px-3 py-1 rounded-full font-semibold uppercase">Max: 100 Marks</span>
           </div>
@@ -99,7 +105,7 @@
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
-                <tr class="bg-gray-100 text-gray-700 uppercase text-xs border-b">
+                <tr class="bg-slate-100 text-slate-700 uppercase text-xs font-semibold border-b border-slate-200">
                   <th class="py-3 px-4 w-12">#</th>
                   <th class="py-3 px-4 w-28">Student ID</th>
                   <th class="py-3 px-4">Student Name</th>
@@ -111,7 +117,7 @@
                   <th class="py-3 px-4 text-center w-20">Grade</th>
                 </tr>
               </thead>
-              <tbody id="studentGradingBody" class="divide-y divide-gray-200 text-sm">
+              <tbody id="studentGradingBody" class="divide-y divide-slate-100 text-sm">
                 <!-- Populated dynamically via JavaScript -->
               </tbody>
             </table>
@@ -122,109 +128,207 @@
     </div>
   </div>
 
-  <!-- Include DB script -->
-  <script src="database.js"></script>
+  <!-- Include Shared Database & Client Script -->
+  <script src="/admin/data.js"></script>
   <script>
-    let currentTeacherId = "T-101";
+    let activeTeacherId = "";
+    let globalCoursesList = [];
 
-    document.addEventListener("DOMContentLoaded", function() {
-      currentTeacherId = localStorage.getItem("activeTeacherId") || "T-101";
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toastNotification');
+      const msg = document.getElementById('toastMessage');
+      const icon = document.getElementById('toastIcon');
 
-      if (typeof window.getTeacherDetailedSchedule !== "function") {
-        alert("database.js file missing or not loaded correctly!");
+      msg.innerText = message;
+      icon.innerHTML = isError ? '&#9888;' : '&#10003;';
+      icon.className = isError ? 'text-amber-400 font-bold' : 'text-emerald-400 font-bold';
+
+      toast.classList.remove('translate-y-[-200%]', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-[-200%]', 'opacity-0');
+      }, 3000);
+    }
+
+    document.addEventListener("DOMContentLoaded", async function() {
+      // 1. Get logged-in teacher session data saved during login
+      const sessionData = localStorage.getItem("currentTeacherSession");
+      if (!sessionData) {
+        alert("No active session found. Please log in first.");
+        window.location.href = "/teacher/login.html"; 
         return;
       }
 
-      const teacher = window.getTeacherDetailedSchedule(currentTeacherId);
-      if (!teacher) return;
+      const teacherUser = JSON.parse(sessionData);
+      activeTeacherId = teacherUser.id; // e.g., 'T-101'
 
-      // Populate Header
-      document.getElementById("teacherNameDisplay").innerText = `${teacher.firstName} ${teacher.lastName} (${teacher.id})`;
-      document.getElementById("teacherAvatar").innerText = teacher.firstName.charAt(0);
+      // Robust gender check for prefix
+      const genderStr = (teacherUser.gender || "").trim().toLowerCase();
+      const isFemale = genderStr === "female" || genderStr === "ស្រី" || genderStr === "f";
+      const prefix = isFemale ? "Ms." : "Mr.";
+      
+      const khmerDisplayName = teacherUser.khmerName || teacherUser.name;
+      const latinInitialSource = teacherUser.firstName || teacherUser.name || "Teacher";
 
-      // Populate Dropdowns
-      const sectionSelect = document.getElementById("selectSection");
-      const courseSelect = document.getElementById("selectCourse");
+      // Populate Header Info
+      document.getElementById("teacherNameDisplay").innerText = `${prefix} ${khmerDisplayName} (${activeTeacherId})`;
+      const firstLetter = latinInitialSource.charAt(0).toUpperCase();
+      document.getElementById("teacherAvatar").innerText = firstLetter;
 
-      sectionSelect.innerHTML = teacher.teachingAssignments.map(a => 
-        `<option value="${a.sectionCode}">${a.sectionCode} (Year ${a.year}, Sem ${a.semester})</option>`
-      ).join("");
+      // Load Saved Profile Photo if exists in LocalStorage
+      const savedPhoto = localStorage.getItem(`teacher_photo_${activeTeacherId}`);
+      if (savedPhoto) {
+        document.getElementById("teacherAvatarContainer").innerHTML = `<img src="${savedPhoto}" class="w-full h-full object-cover">`;
+      }
 
-      // Collect all courses taught
-      let courseOptions = [];
-      teacher.teachingAssignments.forEach(a => {
-        a.courses.forEach(c => {
-          if (!courseOptions.find(opt => opt.code === c.code)) {
-            courseOptions.push(c);
-          }
-        });
-      });
+      // 2. Fetch Classes and Master Courses from backend API
+      try {
+        const [resClasses, resCourses] = await Promise.all([
+          fetch('http://localhost:3000/api/classes'),
+          fetch('http://localhost:3000/api/courses')
+        ]);
 
-      courseSelect.innerHTML = courseOptions.map(c => 
-        `<option value="${c.code}">${c.code} - ${c.name}</option>`
-      ).join("");
+        const allClasses = await resClasses.json();
+        globalCoursesList = resCourses.ok ? await resCourses.json() : [];
 
-      // Initial load
-      loadStudentsForGrading();
+        const teacherClasses = allClasses.filter(c => c.teacher_id === activeTeacherId || c.teacherId === activeTeacherId);
+        const sectionSelect = document.getElementById("selectSection");
+
+        if (teacherClasses.length === 0) {
+          sectionSelect.innerHTML = `<option value="">No classes assigned</option>`;
+        } else {
+          sectionSelect.innerHTML = teacherClasses.map(c => {
+            const sCode = c.section_code || c.sectionCode;
+            return `<option value="${sCode}">${sCode} (Year ${c.year || 1}, Sem ${c.semester || 1})</option>`;
+          }).join("");
+        }
+
+        updateCoursesForTeacher();
+
+      } catch (error) {
+        console.warn("Backend API unreachable, using local database fallback:", error);
+        
+        const db = window.getDB();
+        globalCoursesList = db.courses || [];
+        const sectionSelect = document.getElementById("selectSection");
+        sectionSelect.innerHTML = `<option value="ITE-Y1-S1">ITE-Y1-S1 (Year 1, Sem 1)</option>`;
+
+        updateCoursesForTeacher();
+      }
     });
 
-    function loadStudentsForGrading() {
+    // Strictly filter courses where instructor_id matches the active logged-in teacher ID (e.g. 'T-101')
+    function updateCoursesForTeacher() {
+      const courseSelect = document.getElementById("selectCourse");
+
+      // Filter master courses strictly matching instructor_id === activeTeacherId
+      const assignedCourses = globalCoursesList.filter(course => {
+        const instId = course.instructor_id || course.instructorId;
+        return instId === activeTeacherId;
+      });
+
+      if (assignedCourses.length === 0) {
+        courseSelect.innerHTML = `<option value="">No courses assigned to your ID (${activeTeacherId})</option>`;
+        document.getElementById("studentGradingBody").innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">No courses found assigned to instructor ID ${activeTeacherId}.</td></tr>`;
+        return;
+      }
+
+      courseSelect.innerHTML = assignedCourses.map(c => {
+        const cId = c.course_id || c.courseId;
+        const cName = c.course_name || c.courseName;
+        return `<option value="${cId}">${cId} - ${cName}</option>`;
+      }).join("");
+
+      loadStudentsForGrading();
+    }
+
+    function onSectionChange() {
+      loadStudentsForGrading();
+    }
+
+    async function loadStudentsForGrading() {
       const sectionCode = document.getElementById("selectSection").value;
       const courseCode = document.getElementById("selectCourse").value;
       const tbody = document.getElementById("studentGradingBody");
 
-      if (!sectionCode) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-500">No classes assigned.</td></tr>`;
+      if (!sectionCode || !courseCode) {
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">Please select both section and course.</td></tr>`;
         return;
       }
 
-      const db = window.getDB();
-      const students = (db.students || []).filter(s => s.classCode === sectionCode);
-      const existingGrades = db.grades || [];
+      try {
+        let allStudents = [];
+        const resStudents = await fetch('http://localhost:3000/api/students');
+        if (resStudents.ok) {
+          allStudents = await resStudents.json();
+        } else {
+          const db = window.getDB();
+          allStudents = db.students || [];
+        }
 
-      document.getElementById("tableSubtitle").textContent = `Class Section: ${sectionCode} | Course: ${courseCode} | Total Students: ${students.length}`;
+        const studentsInClass = allStudents.filter(s => (s.class_code || s.classCode) === sectionCode);
 
-      if (students.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-gray-400">No students registered in section ${sectionCode}.</td></tr>`;
-        return;
+        let existingGrades = [];
+        try {
+          const resGrades = await fetch(`http://localhost:3000/api/grades?sectionCode=${sectionCode}&courseCode=${courseCode}`);
+          if (resGrades.ok) {
+            existingGrades = await resGrades.json();
+          }
+        } catch (e) {
+          const db = window.getDB();
+          existingGrades = db.grades || [];
+        }
+
+        document.getElementById("tableSubtitle").textContent = `Class Section: ${sectionCode} | Course: ${courseCode} | Total Students: ${studentsInClass.length}`;
+
+        if (studentsInClass.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-slate-400">No students registered in section ${sectionCode}.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = studentsInClass.map((s, index) => {
+          const studentId = s.id;
+          const saved = existingGrades.find(g => (g.student_id === studentId || g.studentId === studentId) && (g.course_code === courseCode || g.courseCode === courseCode)) || {};
+          
+          const att = saved.attendance ?? 10;
+          const hw = saved.homework ?? 20;
+          const mid = saved.midterm ?? 25;
+          const fin = saved.final_exam ?? saved.finalExam ?? 35;
+          const total = att + hw + mid + fin;
+          const letter = calculateLetter(total);
+
+          return `
+            <tr class="hover:bg-slate-50/85 transition" data-student-id="${studentId}">
+              <td class="py-3.5 px-4 font-bold text-slate-400">${index + 1}</td>
+              <td class="py-3.5 px-4 font-semibold text-indigo-900 font-mono">${studentId}</td>
+              <td class="py-3.5 px-4">
+                <div class="font-bold text-slate-800">${s.khmer_name || s.khmerName || '-'}</div>
+                <div class="text-xs text-slate-500">${s.first_name || s.firstName || ''} ${s.last_name || s.lastName || ''}</div>
+              </td>
+              <td class="py-2.5 px-3 text-center">
+                <input type="number" min="0" max="10" value="${att}" oninput="calculateRow(this)" class="score-att w-16 p-1.5 text-center border border-slate-300 rounded-xl font-semibold focus:outline-indigo-600 shadow-2xs">
+              </td>
+              <td class="py-2.5 px-3 text-center">
+                <input type="number" min="0" max="20" value="${hw}" oninput="calculateRow(this)" class="score-hw w-16 p-1.5 text-center border border-slate-300 rounded-xl font-semibold focus:outline-indigo-600 shadow-2xs">
+              </td>
+              <td class="py-2.5 px-3 text-center">
+                <input type="number" min="0" max="30" value="${mid}" oninput="calculateRow(this)" class="score-mid w-16 p-1.5 text-center border border-slate-300 rounded-xl font-semibold focus:outline-indigo-600 shadow-2xs">
+              </td>
+              <td class="py-2.5 px-3 text-center">
+                <input type="number" min="0" max="40" value="${fin}" oninput="calculateRow(this)" class="score-fin w-16 p-1.5 text-center border border-slate-300 rounded-xl font-semibold focus:outline-indigo-600 shadow-2xs">
+              </td>
+              <td class="py-3.5 px-4 text-center font-bold text-indigo-700 score-total text-base">${total}</td>
+              <td class="py-3.5 px-4 text-center font-extrabold score-grade">${letterHtml(letter)}</td>
+            </tr>
+          `;
+        }).join("");
+
+      } catch (err) {
+        console.error("Error loading student grading table:", err);
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-6 text-red-500 font-medium">Failed to load students roster.</td></tr>`;
       }
-
-      tbody.innerHTML = students.map((s, index) => {
-        // Find saved grade record if present
-        const saved = existingGrades.find(g => g.studentId === s.id && g.courseCode === courseCode) || {};
-        
-        const att = saved.attendance ?? 10;
-        const hw = saved.homework ?? 20;
-        const mid = saved.midterm ?? 25;
-        const fin = saved.finalExam ?? 35;
-        const total = att + hw + mid + fin;
-        const letter = calculateLetter(total);
-
-        return `
-          <tr class="hover:bg-gray-50 transition" data-student-id="${s.id}">
-            <td class="py-3 px-4 font-bold text-gray-500">${index + 1}</td>
-            <td class="py-3 px-4 font-semibold text-indigo-900">${s.id}</td>
-            <td class="py-3 px-4">
-              <div class="font-bold text-gray-800">${s.khmerName || ''}</div>
-              <div class="text-xs text-gray-500">${s.firstName || ''} ${s.lastName || ''}</div>
-            </td>
-            <td class="py-2 px-2 text-center">
-              <input type="number" min="0" max="10" value="${att}" oninput="calculateRow(this)" class="score-att w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
-            </td>
-            <td class="py-2 px-2 text-center">
-              <input type="number" min="0" max="20" value="${hw}" oninput="calculateRow(this)" class="score-hw w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
-            </td>
-            <td class="py-2 px-2 text-center">
-              <input type="number" min="0" max="30" value="${mid}" oninput="calculateRow(this)" class="score-mid w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
-            </td>
-            <td class="py-2 px-2 text-center">
-              <input type="number" min="0" max="40" value="${fin}" oninput="calculateRow(this)" class="score-fin w-16 p-1.5 text-center border rounded font-semibold focus:ring-2 focus:ring-indigo-500">
-            </td>
-            <td class="py-3 px-4 text-center font-bold text-indigo-700 score-total text-base">${total}</td>
-            <td class="py-3 px-4 text-center font-extrabold score-grade">${letterHtml(letter)}</td>
-          </tr>
-        `;
-      }).join("");
     }
 
     function calculateRow(inputElement) {
@@ -251,25 +355,23 @@
     }
 
     function letterHtml(letter) {
-      if (letter === 'A' || letter === 'B+') return `<span class="text-green-600">${letter}</span>`;
+      if (letter === 'A' || letter === 'B+') return `<span class="text-emerald-600">${letter}</span>`;
       if (letter === 'B' || letter === 'C+') return `<span class="text-blue-600">${letter}</span>`;
-      if (letter === 'C') return `<span class="text-yellow-600">${letter}</span>`;
+      if (letter === 'C') return `<span class="text-amber-600">${letter}</span>`;
       return `<span class="text-red-600">${letter}</span>`;
     }
 
-    function saveAllGrades() {
+    async function saveAllGrades() {
       const sectionCode = document.getElementById("selectSection").value;
       const courseCode = document.getElementById("selectCourse").value;
 
       if (!sectionCode || !courseCode) {
-        alert("Please select both class section and course before saving.");
+        showToast("Please select both class section and course before saving.", true);
         return;
       }
 
-      const db = window.getDB();
-      if (!db.grades) db.grades = [];
-
       const rows = document.querySelectorAll("#studentGradingBody tr[data-student-id]");
+      let gradesPayload = [];
       
       rows.forEach(row => {
         const studentId = row.getAttribute("data-student-id");
@@ -280,36 +382,72 @@
         const total = att + hw + mid + fin;
         const gradeLetter = calculateLetter(total);
 
-        // Update or insert into db.grades
-        const existingIdx = db.grades.findIndex(g => g.studentId === studentId && g.courseCode === courseCode);
-        const gradeObj = {
+        gradesPayload.push({
           studentId,
-          sectionCode,
-          courseCode,
-          teacherId: currentTeacherId,
           attendance: att,
           homework: hw,
           midterm: mid,
           finalExam: fin,
           totalScore: total,
-          gradeLetter,
-          updatedAt: new Date().toISOString()
-        };
-
-        if (existingIdx >= 0) {
-          db.grades[existingIdx] = gradeObj;
-        } else {
-          db.grades.push(gradeObj);
-        }
+          gradeLetter
+        });
       });
 
-      window.saveDB(db);
-      alert(`Scores for ${rows.length} students saved successfully!`);
+      try {
+        const response = await fetch('http://localhost:3000/api/grades', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            sectionCode,
+            courseCode,
+            teacherId: activeTeacherId,
+            grades: gradesPayload
+          })
+        });
+
+        if (response.ok) {
+          showToast(`Scores for ${rows.length} students saved successfully to database!`);
+        } else {
+          const errData = await response.json();
+          showToast(errData.error || "Failed to save grades to server.", true);
+        }
+      } catch (error) {
+        console.warn("Backend API unavailable, saving to local storage fallback:", error);
+        
+        const db = window.getDB();
+        if (!db.grades) db.grades = [];
+
+        gradesPayload.forEach(gp => {
+          const existingIdx = db.grades.findIndex(g => g.studentId === gp.studentId && g.courseCode === courseCode);
+          const gradeObj = {
+            studentId: gp.studentId,
+            sectionCode,
+            courseCode,
+            teacherId: activeTeacherId,
+            attendance: gp.attendance,
+            homework: gp.homework,
+            midterm: gp.midterm,
+            finalExam: gp.finalExam,
+            totalScore: gp.totalScore,
+            gradeLetter: gp.gradeLetter,
+            updatedAt: new Date().toISOString()
+          };
+
+          if (existingIdx >= 0) {
+            db.grades[existingIdx] = gradeObj;
+          } else {
+            db.grades.push(gradeObj);
+          }
+        });
+
+        window.saveDB(db);
+        showToast(`Scores for ${rows.length} students saved locally!`);
+      }
     }
 
     function logout() {
-      localStorage.removeItem("activeTeacherId");
-      window.location.href = "index.html";
+      localStorage.removeItem("currentTeacherSession");
+      window.location.href = "login.html";
     }
   </script>
 </body>
