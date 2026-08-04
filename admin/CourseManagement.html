@@ -8,7 +8,7 @@
 </head>
 <body class="bg-slate-50 text-slate-800 p-6 min-h-screen relative">
 
-  <!-- In-App Notification Toast (Replaces browser popup messages) -->
+  <!-- In-App Notification Toast -->
   <div id="toastNotification" class="fixed top-6 right-6 z-50 transform translate-y-[-200%] opacity-0 transition-all duration-300 ease-in-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl flex items-center gap-3 border border-slate-700">
     <span id="toastIcon" class="text-emerald-400 font-bold">&#10003;</span>
     <span id="toastMessage" class="text-sm font-medium">Action successful!</span>
@@ -124,6 +124,9 @@
   <!-- Include shared database/logic script -->
   <script src="data.js"></script>
   <script>
+    // Store global teacher role mapping
+    let teacherRoleMap = {};
+
     function showToast(message, isError = false) {
       const toast = document.getElementById('toastNotification');
       const msg = document.getElementById('toastMessage');
@@ -153,7 +156,9 @@
       fetch('http://localhost:3000/api/teachers')
         .then(res => res.json())
         .then(teachers => {
+          teacherRoleMap = {}; // Reset map
           teachers.forEach(t => {
+            teacherRoleMap[t.id] = t.role_of_course || t.roleOfCourse || '';
             const opt = document.createElement('option');
             opt.value = t.id;
             opt.innerText = `${t.first_name} ${t.last_name} (${t.khmer_name || t.role_of_course || t.id})`;
@@ -177,7 +182,9 @@
         .catch(err => {
           console.warn("Could not fetch teachers from backend, using local fallback:", err);
           const db = typeof getDB === 'function' ? getDB() : { teachers: [] };
+          teacherRoleMap = {};
           (db.teachers || []).forEach(t => {
+            teacherRoleMap[t.id] = t.roleOfCourse || t.role_of_course || '';
             const opt = document.createElement('option');
             opt.value = t.id;
             opt.innerText = `${t.firstName} ${t.lastName} (${t.khmerName || t.roleOfCourse || t.id})`;
@@ -274,12 +281,14 @@
           const teachers = await res.json();
           teachers.forEach(t => {
             teacherMap[t.id] = `${t.first_name} ${t.last_name}`;
+            teacherRoleMap[t.id] = t.role_of_course || t.roleOfCourse || '';
           });
         }
       } catch (e) {
         const db = typeof getDB === 'function' ? getDB() : { teachers: [] };
         (db.teachers || []).forEach(t => {
           teacherMap[t.id] = `${t.firstName} ${t.lastName}`;
+          teacherRoleMap[t.id] = t.roleOfCourse || t.role_of_course || '';
         });
       }
 
@@ -307,7 +316,8 @@
                 credit: c.credit,
                 lectureHours: c.lecture_hours,
                 labHours: c.lab_hours,
-                instructorId: c.instructor_id
+                instructorId: c.instructor_id,
+                instructorRole: c.role_of_course || c.instructor_role || teacherMap[c.instructor_id] || ''
               });
             }
           });
@@ -448,8 +458,13 @@
       const customVal = document.getElementById('customInstructorInput').value.trim();
       
       let finalInstructorId = selectVal;
+      let finalRoleOfCourse = '';
+
       if (selectVal === 'CUSTOM_INPUT_OPTION') {
         finalInstructorId = customVal;
+        finalRoleOfCourse = 'Custom Lecturer';
+      } else if (selectVal) {
+        finalRoleOfCourse = teacherRoleMap[selectVal] || '';
       }
 
       let year = 1, semester = 1;
@@ -466,12 +481,12 @@
         lecture_hours: parseFloat(document.getElementById('lectureHours').value) || 0,
         lab_hours: parseFloat(document.getElementById('labHours').value) || 0,
         instructor_id: finalInstructorId || null,
+        role_of_course: finalRoleOfCourse || null,
         year: year,
         semester: semester
       };
 
       try {
-        // FIXED: Properly appends originalId for PUT updates
         const url = originalId ? `http://localhost:3000/api/courses/${originalId}` : 'http://localhost:3000/api/courses';
         const method = originalId ? 'PUT' : 'POST';
 

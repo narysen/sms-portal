@@ -41,24 +41,25 @@ window.getAllCoursesFlat = function(db) {
 // Fetch complete database state from backend server on load
 async function fetchServerData() {
   try {
-    const [metaRes, studentsRes, teachersRes, classesRes, coursesRes] = await Promise.all([
+    const [metaRes, studentsRes, teachersRes, classesRes, coursesRes, gradesRes] = await Promise.all([
       fetch('http://localhost:3000/api/metadata'),
       fetch('http://localhost:3000/api/students'),
       fetch('http://localhost:3000/api/teachers'),
       fetch('http://localhost:3000/api/classes'),
-      fetch('http://localhost:3000/api/courses')
+      fetch('http://localhost:3000/api/courses'),
+      fetch('http://localhost:3000/api/grades')
     ]);
 
     cachedDB.metadata = await metaRes.json();
     cachedDB.students = await studentsRes.json();
     cachedDB.teachers = await teachersRes.json();
     cachedDB.classes = await classesRes.json();
+    cachedDB.grades = await gradesRes.json();
     
     const rawCourses = await coursesRes.json();
-    // Map raw courses into structured semester keys
     cachedDB.courses = {
       year1SemesterI: [], year1SemesterII: [],
-      year2SemesterI: [], year2SemesterII: rawCourses, // Default placement
+      year2SemesterI: [], year2SemesterII: rawCourses, 
       year3SemesterI: [], year3SemesterII: [],
       year4SemesterI: [], year4SemesterII: []
     };
@@ -159,14 +160,14 @@ function renderAdminTable() {
 
   // TAB: TEACHERS
   if (currentTab === 'teachers') {
-    head.innerHTML = `<tr><th>Teacher ID</th><th>Full Name</th><th>Gender</th><th>Phone</th><th>Office</th><th>Email</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Teacher ID</th><th>Full Name</th><th>Gender</th><th>Department</th><th>Phone</th><th>Office</th><th>Email</th><th>Actions</th></tr>`;
     
     const list = (db.teachers || []).filter(t => 
-      ((t.id || '') + (t.first_name || '') + (t.last_name || '') + (t.phone || '') + (t.email || '')).toLowerCase().includes(search)
+      ((t.id || '') + (t.first_name || '') + (t.last_name || '') + (t.department || '') + (t.phone || '') + (t.email || '')).toLowerCase().includes(search)
     );
 
     if (list.length === 0) {
-      body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">No teacher records found.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-gray-400">No teacher records found.</td></tr>`;
       return;
     }
 
@@ -175,6 +176,7 @@ function renderAdminTable() {
         <td><strong>${t.id || '-'}</strong></td>
         <td>${t.first_name || ''} ${t.last_name || ''} <br><span class="text-xs text-gray-400">(${t.khmer_name || 'N/A'})</span></td>
         <td>${t.gender || '-'}</td>
+        <td><span class="badge" style="background:#e0f2fe; color:#0369a1;">${t.department || 'N/A'}</span></td>
         <td>${t.phone || '-'}</td>
         <td><strong>${t.office || '-'}</strong></td>
         <td><span class="text-xs text-blue-600 font-medium">${t.email || '-'}</span></td>
@@ -252,11 +254,11 @@ function renderAdminTable() {
   }
   // TAB: COURSES
   else if (currentTab === 'courses') {
-    head.innerHTML = `<tr><th>Course ID</th><th>Course Name</th><th>Credits</th><th>Lecture/Lab Hours</th><th>Term</th><th>Actions</th></tr>`;
+    head.innerHTML = `<tr><th>Course ID</th><th>Course Name</th><th>Credits</th><th>Lecture / Lab</th><th>Instructor</th><th>Actions</th></tr>`;
     
     const allCourses = window.getAllCoursesFlat(db);
     const list = allCourses.filter(c => 
-      ((c.course_id || c.courseId || '') + (c.course_name || c.courseName || '')).toLowerCase().includes(search)
+      ((c.course_id || c.courseId || '') + (c.course_name || c.courseName || '') + (c.instructor_first || '') + (c.instructor_last || '')).toLowerCase().includes(search)
     );
 
     if (list.length === 0) {
@@ -264,42 +266,71 @@ function renderAdminTable() {
       return;
     }
 
-    body.innerHTML = list.map(c => `
-      <tr>
-        <td><strong>${c.course_id || c.courseId}</strong></td>
-        <td>${c.course_name || c.courseName}</td>
-        <td>${c.credit} Credits</td>
-        <td>${c.lecture_hours || c.lectureHours}L / ${c.lab_hours || c.labHours}Lab</td>
-        <td>Year ${c.year} Sem ${c.semester}</td>
-        <td>-</td>
-      </tr>
-    `).join('');
+    body.innerHTML = list.map((c, idx) => {
+      const instructorName = (c.instructor_first || c.instructor_last) 
+        ? `${c.instructor_first || ''} ${c.instructor_last || ''}`.trim() 
+        : '<span class="text-gray-400 italic">Unassigned</span>';
+
+      return `
+        <tr>
+          <td><strong>${c.course_id || c.courseId}</strong></td>
+          <td>${c.course_name || c.courseName}</td>
+          <td>${c.credit}</td>
+          <td>${c.lecture_hours || c.lectureHours || 0}h / ${c.lab_hours || c.labHours || 0}h</td>
+          <td>${instructorName}</td>
+          <td>
+            <button class="btn btn-sm btn-edit" onclick="openModal(${idx})">Edit</button>
+            <button class="btn btn-sm btn-del" onclick="deleteCourse('${c.course_id || c.courseId}')">Delete</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
   // TAB: GRADES
   else if (currentTab === 'grades') {
-    head.innerHTML = `<tr><th>Student ID</th><th>Course ID</th><th>Score</th><th>Status</th></tr>`;
+    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class</th><th>Course ID</th><th>Raw Score</th><th>Status</th><th>Actions</th></tr>`;
     
     let list = (db.grades || []).filter(g => 
-      ((g.studentId || '') + (g.courseId || '') + (g.score || '')).toLowerCase().includes(search)
+      ((g.student_id || g.studentId || '') + (g.course_id || g.COURSEID || '') + (g.score || g.RAWSCORE || '')).toLowerCase().includes(search)
     );
 
+    if (selectedClass !== 'ALL') {
+      list = list.filter(g => (g.class || g.CLASS) === selectedClass);
+    }
+
     if (list.length === 0) {
-      body.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-gray-400">No grade records found.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400">No grade records found.</td></tr>`;
       return;
     }
 
-    body.innerHTML = list.map(g => `
-      <tr>
-        <td><strong>${g.studentId}</strong></td>
-        <td>${g.courseId}</td>
-        <td>${g.score}</td>
-        <td><span class="badge" style="background:#f1f5f9; color:#475569;">${g.status || 'recorded'}</span></td>
-      </tr>
-    `).join('');
+    body.innerHTML = list.map((g, idx) => {
+      const studentId = g.student_id || g.studentId || '';
+      const studentObj = (db.students || []).find(s => s.id === studentId);
+      const studentName = studentObj ? `${studentObj.first_name || ''} ${studentObj.last_name || ''}` : (g.student_name || 'N/A');
+      const className = g.class || g.CLASS || (studentObj ? studentObj.class_code : '-');
+      const courseId = g.course_id || g.COURSEID || '';
+      const scoreVal = g.score !== undefined ? g.score : (g.RAWSCORE !== undefined ? g.RAWSCORE : 0);
+      
+      const statusVal = calculateStatus(scoreVal);
+
+      return `
+        <tr>
+          <td><strong>${studentId}</strong></td>
+          <td>${studentName}</td>
+          <td><span class="badge">${className}</span></td>
+          <td>${courseId}</td>
+          <td><strong>${scoreVal}</strong></td>
+          <td><span class="badge" style="background:#f1f5f9; color:#475569;">${statusVal}</span></td>
+          <td>
+            <button class="btn btn-sm btn-edit" onclick="openGradeModal(${idx})">Edit</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
   // TAB: GPA
   else if (currentTab === 'gpa') {
-    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class Section</th><th>Academic Status</th></tr>`;
+    head.innerHTML = `<tr><th>Student ID</th><th>Student Name</th><th>Class Section</th><th>Total Credits</th><th>Cumulative GPA</th><th>Grade</th></tr>`;
     
     let students = db.students || [];
     if (selectedClass !== 'ALL') {
@@ -311,7 +342,7 @@ function renderAdminTable() {
     );
 
     if (students.length === 0) {
-      body.innerHTML = `<tr><td colspan="4" class="text-center py-6 text-gray-400">No students available.</td></tr>`;
+      body.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-gray-400">No students available.</td></tr>`;
       return;
     }
 
@@ -320,9 +351,25 @@ function renderAdminTable() {
         <td><strong>${s.id}</strong></td>
         <td>${s.first_name || ''} ${s.last_name || ''} (${s.khmer_name || '-'})</td>
         <td><span class="badge">${s.class_code || '-'}</span></td>
-        <td><span class="badge" style="background:#dbeafe; color:#1d4ed8;">Active Student</span></td>
+        <td>${s.total_credits || 0}</td>
+        <td><strong>${(s.cumulative_gpa !== undefined && s.cumulative_gpa !== null) ? Number(s.cumulative_gpa).toFixed(2) : '0.00'}</strong></td>
+        <td><span class="badge" style="background:#e0f2fe; color:#0369a1;">${s.grade || 'N/A'}</span></td>
       </tr>
     `).join('');
+  }
+}
+
+function calculateStatus(score) {
+  const val = parseFloat(score) || 0;
+  if (val >= 80 && val <= 100) return 'Excellent';
+  if (val >= 40 && val <= 79) return 'Good';
+  return 'Poor/Bad';
+}
+
+function updateAutoStatus(score) {
+  const statusInput = document.getElementById('m-gstatus');
+  if (statusInput) {
+    statusInput.value = calculateStatus(score);
   }
 }
 
@@ -337,7 +384,7 @@ function openModal(editIdx = null) {
   if (currentTab === 'teachers') {
     const item = editIdx !== null ? db.teachers[editIdx] : {};
     modalTitle.textContent = editIdx !== null ? 'Edit Teacher Record' : 'Add New Teacher';
-    
+
     fields.style.display = 'grid';
     fields.style.gridTemplateColumns = '1fr 1fr';
     fields.style.gap = '12px';
@@ -371,8 +418,12 @@ function openModal(editIdx = null) {
         </select>
       </div>
       <div class="form-group">
-        <label>Date of Birth (YY/MM/DD)</label>
-        <input type="date" id="m-tdob" pattern="\\d{2}/\\d{2}/\\d{2}" placeholder="YY/MM/DD" value="${item.dob || ''}">
+        <label>Department</label>
+        <input type="text" id="m-tdepartment" value="${item.department || 'Information Technology Engineering (ITE)'}" required>
+      </div>
+      <div class="form-group">
+        <label>Date of Birth</label>
+        <input type="date" id="m-tdob" value="${item.dob || ''}">
       </div>
       <div class="form-group">
         <label>Place of Birth</label>
@@ -553,6 +604,45 @@ function openModal(editIdx = null) {
   document.getElementById('modal')?.classList.add('active');
 }
 
+function openGradeModal(idx) {
+  const db = safeGetDB();
+  editIndex = idx;
+  const item = (db.grades || [])[idx] || {};
+  
+  const fields = document.getElementById('form-fields');
+  const modalTitle = document.getElementById('modal-title');
+  if (!fields || !modalTitle) return;
+
+  modalTitle.textContent = 'Edit Score Record';
+  fields.style.display = 'grid';
+  fields.style.gridTemplateColumns = '1fr 1fr';
+  fields.style.gap = '12px';
+
+  const currentScore = item.score !== undefined ? item.score : (item.RAWSCORE !== undefined ? item.RAWSCORE : 0);
+  const currentStatus = calculateStatus(currentScore);
+
+  fields.innerHTML = `
+    <div class="form-group">
+      <label>Student ID</label>
+      <input type="text" id="m-gstudentId" value="${item.student_id || item.studentId || ''}" readonly required>
+    </div>
+    <div class="form-group">
+      <label>Course ID</label>
+      <input type="text" id="m-gcourseId" value="${item.course_id || item.COURSEID || ''}" readonly required>
+    </div>
+    <div class="form-group">
+      <label>Raw Score</label>
+      <input type="number" step="0.01" id="m-gscore" value="${currentScore}" oninput="updateAutoStatus(this.value)" required>
+    </div>
+    <div class="form-group">
+      <label>Status</label>
+      <input type="text" id="m-gstatus" value="${currentStatus}" readonly>
+    </div>
+  `;
+
+  document.getElementById('modal')?.classList.add('active');
+}
+
 function closeModal() { 
   document.getElementById('modal')?.classList.remove('active'); 
 }
@@ -568,6 +658,7 @@ async function handleFormSubmit(e) {
       last_name: document.getElementById('m-tlname').value,
       khmer_name: document.getElementById('m-tkname').value,
       gender: document.getElementById('m-tgender').value,
+      department: document.getElementById('m-tdepartment').value,
       dob: document.getElementById('m-tdob').value,
       pob: document.getElementById('m-tpob').value,
       phone: document.getElementById('m-tphone').value,
@@ -669,6 +760,30 @@ async function handleFormSubmit(e) {
       alert(err.error || 'Operation failed');
     }
   }
+  else if (currentTab === 'grades') {
+    const studentId = document.getElementById('m-gstudentId').value;
+    const courseId = document.getElementById('m-gcourseId').value;
+    const scoreVal = parseFloat(document.getElementById('m-gscore').value) || 0;
+    
+    const rec = {
+      score: scoreVal,
+      status: calculateStatus(scoreVal)
+    };
+
+    const response = await fetch(`http://localhost:3000/api/grades/${studentId}/${courseId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(rec)
+    });
+
+    if (response.ok) {
+      closeModal();
+      await fetchServerData();
+    } else {
+      const err = await response.json();
+      alert(err.error || 'Operation failed');
+    }
+  }
 }
 
 async function deleteStudent(studentId) {
@@ -700,7 +815,7 @@ async function deleteTeacher(teacherId) {
 }
 
 async function deleteClass(sectionCode) {
-  if (!confirm(`Are you sure you want to delete class section ${sectionCode}?`)) return;
+  if (!confirm("Are you sure you want to delete this class section?")) return;
 
   const response = await fetch(`http://localhost:3000/api/classes/${sectionCode}`, {
     method: 'DELETE'
@@ -712,7 +827,6 @@ async function deleteClass(sectionCode) {
     alert('Failed to delete class section.');
   }
 }
-
 function openClassModal(sectionCode) {
   const db = safeGetDB();
   const classObj = (db.classes || []).find(c => c.section_code === sectionCode);

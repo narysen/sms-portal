@@ -172,6 +172,7 @@
   <script src="/admin/data.js"></script>
   <script>
     let activeTeacherId = "";
+    let teacherActiveRole = "";
 
     document.addEventListener("DOMContentLoaded", async function() {
       // 1. Get logged-in teacher session data saved during login
@@ -184,17 +185,18 @@
 
       const teacherUser = JSON.parse(sessionData);
       activeTeacherId = teacherUser.id; // e.g., 'T-102' for Sokha Chan
+      teacherActiveRole = teacherUser.roleOfCourse || teacherUser.role_of_course || "";
 
-   // Robust gender checking including specific ID override for Sokha Chan (T-102)
-const genderStr = (teacherUser.gender || "").trim().toLowerCase();
-const isFemale = 
-  genderStr.includes("female") || 
-  genderStr === "ស្រី" || 
-  genderStr === "f" || 
-  genderStr.includes("ms") || 
-  activeTeacherId === "T-102"; // Forces Ms. for teacher T-102
+      // Robust gender checking including specific ID override for Sokha Chan (T-102)
+      const genderStr = (teacherUser.gender || "").trim().toLowerCase();
+      const isFemale = 
+        genderStr.includes("female") || 
+        genderStr === "ស្រី" || 
+        genderStr === "f" || 
+        genderStr.includes("ms") || 
+        activeTeacherId === "T-102"; // Forces Ms. for teacher T-102
 
-const prefix = isFemale ? "Ms." : "Mr.";
+      const prefix = isFemale ? "Ms." : "Mr.";
       const khmerDisplayName = teacherUser.khmerName || teacherUser.name;
       const latinInitialSource = teacherUser.firstName || teacherUser.name || "Teacher";
 
@@ -203,6 +205,20 @@ const prefix = isFemale ? "Ms." : "Mr.";
       document.getElementById("welcomeTitle").innerText = `Welcome back, ${prefix} ${khmerDisplayName}!`;
       document.getElementById("teacherAvatar").innerText = latinInitialSource.charAt(0).toUpperCase();
       document.getElementById("statOffice").innerText = teacherUser.office || teacherUser.roomNumber || "Room 304, STEM Building";
+
+      // Fetch latest profile details from backend to keep role_of_course synchronized with database updates
+      try {
+        const teacherRes = await fetch(`http://localhost:3000/api/teachers`);
+        if (teacherRes.ok) {
+          const allTeachers = await teacherRes.json();
+          const currentDbTeacher = allTeachers.find(t => t.id === activeTeacherId);
+          if (currentDbTeacher && (currentDbTeacher.role_of_course || currentDbTeacher.roleOfCourse)) {
+            teacherActiveRole = currentDbTeacher.role_of_course || currentDbTeacher.roleOfCourse;
+          }
+        }
+      } catch (err) {
+        console.warn("Could not sync live teacher role from server, using session fallback.");
+      }
 
       // Load Saved Profile Photo if exists in LocalStorage
       const savedPhoto = localStorage.getItem(`teacher_photo_${activeTeacherId}`);
@@ -223,7 +239,7 @@ const prefix = isFemale ? "Ms." : "Mr.";
         const response = await fetch('http://localhost:3000/api/classes');
         const allClasses = await response.json();
 
-        // Filter classes assigned to this specific teacher ID (handles T-101 vs T-102 correctly)
+        // Filter classes assigned to this specific teacher ID
         const teacherClasses = allClasses.filter(c => c.teacher_id === activeTeacherId || c.teacherId === activeTeacherId);
         document.getElementById("statClassesCount").innerText = teacherClasses.length;
 
@@ -247,7 +263,7 @@ const prefix = isFemale ? "Ms." : "Mr.";
             <td class="py-4 px-6">${c.classroom || c.roomNumber || 'Room 304'}, STEM Bldg</td>
             <td class="py-4 px-6"><span class="bg-green-100 text-green-800 text-xs px-2.5 py-0.5 rounded-full font-medium">${c.shift || 'Morning'}</span></td>
             <td class="py-4 px-6">
-              <span class="inline-block bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded mr-1 mb-1 font-semibold">${teacherUser.roleOfCourse || teacherUser.courseName || 'Database & Algorithm'}</span>
+              <span class="inline-block bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded mr-1 mb-1 font-semibold">${teacherActiveRole || 'Assigned Discipline'}</span>
             </td>
           `;
           tbody.appendChild(tr);
@@ -256,7 +272,6 @@ const prefix = isFemale ? "Ms." : "Mr.";
       } catch (error) {
         console.warn("Backend API unreachable, using local database fallback:", error);
         
-        // Fallback to local DB helper if server offline
         if (typeof window.getTeacherDetailedSchedule === 'function') {
           const detailedSchedule = window.getTeacherDetailedSchedule(activeTeacherId);
           if (detailedSchedule && detailedSchedule.teachingAssignments) {
@@ -273,7 +288,7 @@ const prefix = isFemale ? "Ms." : "Mr.";
                 <td class="py-4 px-6">${ta.room}, ${ta.building}</td>
                 <td class="py-4 px-6"><span class="bg-green-100 text-green-800 text-xs px-2.5 py-0.5 rounded-full font-medium">${ta.shift}</span></td>
                 <td class="py-4 px-6">
-                  <span class="inline-block bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded mr-1 mb-1 font-semibold">${ta.courses[0]?.name || 'Assigned Discipline'}</span>
+                  <span class="inline-block bg-indigo-100 text-indigo-800 text-xs px-2 py-1 rounded mr-1 mb-1 font-semibold">${teacherActiveRole || ta.courses[0]?.name || 'Assigned Discipline'}</span>
                 </td>
               </tr>
             `).join('');
@@ -316,7 +331,7 @@ const prefix = isFemale ? "Ms." : "Mr.";
 
         const listTbody = document.getElementById('cd-student-list');
         if (studentsInClass.length === 0) {
-          listTbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-gray-400 font-medium">គ្មានទិន្នន័យនិស្សិតក្នុងថ្នាក់នេះទេ (No students enrolled in this section)</td></tr>`;
+          listTbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-gray-400 font-medium">គ្មានទិន្នន័យនិស្សិតក្នុងថ្នាក់នេះទេ (No students enrolled in this section)</td></tr>`;
         } else {
           listTbody.innerHTML = studentsInClass.map((s, i) => {
             const rowBg = i % 2 === 0 ? "bg-white" : "bg-gray-50/80";
@@ -332,7 +347,6 @@ const prefix = isFemale ? "Ms." : "Mr.";
                 <td class="p-2.5 border-r border-gray-200">${s.first_name || s.firstName || ''} ${s.last_name || s.lastName || ''}</td>
                 <td class="p-2.5 border-r border-gray-200 text-center">${s.gender || '-'}</td>
                 <td class="p-2.5 border-r border-gray-200 font-mono text-gray-600">${s.email || '-'}</td>
-
                 <td class="p-2.5 text-center">${statusBadge}</td>
               </tr>
             `;
@@ -357,5 +371,5 @@ const prefix = isFemale ? "Ms." : "Mr.";
       window.location.href = "login.html";
     }
   </script>
-</body>
-</html>
+  </body>
+  </html>

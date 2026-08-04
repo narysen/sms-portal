@@ -13,6 +13,69 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Global Request Logger to catch and debug Internal Server Errors instantly in console
+app.use((req, res, next) => {
+  console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+  if (Object.keys(req.body || {}).length > 0) {
+    console.log('Request Body:', req.body);
+  }
+  next();
+});
+
+// Helper function to calculate GPA engine values
+async function updateStudentGPA(studentId) {
+  try {
+    const [grades] = await db.query(`
+      SELECT grades.score, courses.credit 
+      FROM grades 
+      JOIN courses ON grades.course_id = courses.course_id 
+      WHERE grades.student_id = ?
+    `, [studentId]);
+
+    let totalCredits = 0;
+    let totalPoints = 0;
+
+    grades.forEach(g => {
+      const score = Number(g.score) || 0;
+      const credit = Number(g.credit) || 0;
+      
+      let gpaPoint = 0.0;
+      if (score >= 85) gpaPoint = 4.0;
+      else if (score >= 80) gpaPoint = 3.5;
+      else if (score >= 70) gpaPoint = 3.0;
+      else if (score >= 65) gpaPoint = 2.5;
+      else if (score >= 50) gpaPoint = 2.0;
+      else if (score >= 45) gpaPoint = 1.5;
+      else if (score >= 40) gpaPoint = 1.0;
+      else gpaPoint = 0.0;
+
+      totalCredits += credit;
+      totalPoints += (gpaPoint * credit);
+    });
+
+    let cumulativeGpa = totalCredits > 0 ? (totalPoints / totalCredits) : 0.0;
+    
+    let grade = 'F';
+    if (cumulativeGpa >= 3.6) grade = 'A';
+    else if (cumulativeGpa >= 3.2) grade = 'B+';
+    else if (cumulativeGpa >= 2.8) grade = 'B';
+    else if (cumulativeGpa >= 2.4) grade = 'C+';
+    else if (cumulativeGpa >= 2.0) grade = 'C';
+    else if (cumulativeGpa >= 1.5) grade = 'D';
+    else if (cumulativeGpa >= 1.0) grade = 'E';
+    else grade = cumulativeGpa === 0 && totalCredits === 0 ? 'N/A' : 'F';
+
+    await db.query(`
+      UPDATE students 
+      SET total_credits = ?, cumulative_gpa = ?, grade = ? 
+      WHERE id = ?
+    `, [totalCredits, cumulativeGpa.toFixed(2), grade, studentId]);
+
+  } catch (error) {
+    console.error(`Error updating GPA for student ${studentId}:`, error);
+  }
+}
+
 // Get Metadata 
 app.get('/api/metadata', async (req, res) => {
   try {
@@ -20,7 +83,7 @@ app.get('/api/metadata', async (req, res) => {
     res.json(rows[0] || {});
   } catch (error) {
     console.error('Error fetching metadata:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -28,10 +91,15 @@ app.get('/api/metadata', async (req, res) => {
 app.get('/api/students', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM students');
-    res.json(rows);
+    const formattedRows = rows.map(s => ({
+      ...s,
+      dob: s.dob ? new Date(s.dob).toISOString().split('T')[0] : '',
+      enrolled_date: s.enrolled_date ? new Date(s.enrolled_date).toISOString().split('T')[0] : ''
+    }));
+    res.json(formattedRows);
   } catch (error) {
     console.error('Error fetching students:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -49,10 +117,15 @@ app.get('/api/students/:id', async (req, res) => {
     if (rows.length === 0) {
       return res.status(404).json({ error: 'Student not found' });
     }
-    res.json(rows[0]);
+
+    const student = rows[0];
+    if (student.dob) student.dob = new Date(student.dob).toISOString().split('T')[0];
+    if (student.enrolled_date) student.enrolled_date = new Date(student.enrolled_date).toISOString().split('T')[0];
+
+    res.json(student);
   } catch (error) {
     console.error('Error fetching student details:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -69,29 +142,43 @@ app.get('/api/students/:id/grades', async (req, res) => {
     res.json(rows);
   } catch (error) {
     console.error('Error fetching student grades:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
 // Get Grades by Section Code and Course Code (Fixed for Grade Submission View)
 app.get('/api/grades', async (req, res) => {
   try {
-    const { sectionCode, courseCode } = req.query;
+    const { sectionCode, courseCode, classCode } = req.query;
+    const targetSection = sectionCode || classCode;
 
     let query = `
-      SELECT grades.*, students.first_name, students.last_name, students.khmer_name, students.id AS student_id 
+      SELECT 
+        grades.id,
+        grades.student_id,
+        grades.course_id,
+        grades.score AS raw_score,
+        grades.score,
+        grades.status,
+        students.first_name, 
+        students.last_name, 
+        students.khmer_name, 
+        students.id AS student_id,
+        students.class_code AS class
       FROM grades 
-      JOIN students ON grades.student_id = students.id
+      RIGHT JOIN students ON grades.student_id = students.id
     `;
-    let queryParams = [];
 
+    let queryParams = [];
     let conditions = [];
-    if (sectionCode) {
+
+    if (targetSection) {
       conditions.push('students.class_code = ?');
-      queryParams.push(sectionCode);
+      queryParams.push(targetSection);
     }
+    
     if (courseCode) {
-      conditions.push('grades.course_id = ?');
+      conditions.push('(grades.course_id = ? OR grades.course_id IS NULL)');
       queryParams.push(courseCode);
     }
 
@@ -99,11 +186,22 @@ app.get('/api/grades', async (req, res) => {
       query += ' WHERE ' + conditions.join(' AND ');
     }
 
+    query += ' ORDER BY students.id ASC';
+
     const [rows] = await db.query(query, queryParams);
-    res.json(rows);
+    
+    const formattedRows = rows.map(row => ({
+      ...row,
+      CLASS: row.class || targetSection || 'N/A',
+      COURSEID: row.course_id || courseCode || 'N/A',
+      RAWSCORE: row.score !== null ? row.score : 0,
+      STATUS: row.status || 'recorded'
+    }));
+
+    res.json(formattedRows);
   } catch (error) {
     console.error('Error fetching grades:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -119,6 +217,8 @@ app.post('/api/grades', async (req, res) => {
       gradesArray = [req.body];
     }
 
+    let affectedStudents = new Set();
+
     for (const g of gradesArray) {
       const student_id = g.student_id || g.studentId;
       const course_id = g.course_id || g.courseCode || req.body.courseCode;
@@ -128,7 +228,6 @@ app.post('/api/grades', async (req, res) => {
 
       if (!student_id || !course_id) continue;
 
-      // Verify course exists before insertion to prevent foreign key constraint failure
       const [courseExists] = await db.query('SELECT course_id FROM courses WHERE course_id = ?', [course_id]);
       if (courseExists.length === 0) {
         return res.status(400).json({ error: `Course ID '${course_id}' does not exist in the courses table.` });
@@ -152,9 +251,15 @@ app.post('/api/grades', async (req, res) => {
           [student_id, course_id, score, status]
         );
       }
+
+      affectedStudents.add(student_id);
     }
 
-    res.json({ success: true, message: 'Grades saved successfully' });
+    for (const sId of affectedStudents) {
+      await updateStudentGPA(sId);
+    }
+
+    res.json({ success: true, message: 'Grades saved successfully and GPA recalculated' });
   } catch (error) {
     console.error('Error saving grades:', error);
     res.status(500).json({ error: error.message || 'Internal Server Error' });
@@ -224,6 +329,7 @@ app.post('/api/students', async (req, res) => {
     ];
 
     await db.query(query, values);
+    await updateStudentGPA(id);
 
     res.status(201).json({
       success: true,
@@ -236,7 +342,7 @@ app.post('/api/students', async (req, res) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Student ID already exists in the database.' });
     }
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -267,10 +373,12 @@ app.put('/api/students/:id', async (req, res) => {
       status || 'Active', studentId
     ]);
 
+    await updateStudentGPA(studentId);
+
     res.json({ success: true, message: 'Student updated successfully' });
   } catch (error) {
     console.error('Error updating student:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -282,46 +390,67 @@ app.delete('/api/students/:id', async (req, res) => {
     res.json({ success: true, message: 'Student deleted successfully' });
   } catch (error) {
     console.error('Error deleting student:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
 
 // ==========================================
-// TEACHER CRUD ENDPOINTS
+// TEACHER CRUD ENDPOINTS (Supports UI & DB mapping)
 // ==========================================
 
 // Get All Teachers
 app.get('/api/teachers', async (req, res) => {
   try {
     const [rows] = await db.query('SELECT * FROM teachers');
-    res.json(rows);
+    const formattedRows = rows.map(t => ({
+      ...t,
+      dob: t.dob ? new Date(t.dob).toISOString().split('T')[0] : ''
+    }));
+    res.json(formattedRows);
   } catch (error) {
     console.error('Error fetching teachers:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
-// Add a New Teacher
+// Add a New Teacher (Supports roleOfCourse/role_of_course mapping without missing column errors)
 app.post('/api/teachers', async (req, res) => {
   try {
     const { 
       id, password, first_name, last_name, khmer_name, 
-      gender, dob, pob, phone, office, email, current_address 
+      gender, dob, pob, phone, office, email, department, 
+      roleOfCourse, role_of_course, 
+      current_address, photo 
     } = req.body;
 
     if (!id || !password || !first_name || !last_name) {
       return res.status(400).json({ error: 'Missing required fields: id, password, first_name, and last_name are mandatory.' });
     }
 
+    const finalRoleOfCourse = role_of_course || roleOfCourse || null;
+
     const query = `
-      INSERT INTO teachers (id, password, first_name, last_name, khmer_name, gender, dob, pob, phone, office, email, current_address)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO teachers (id, password, first_name, last_name, khmer_name, gender, dob, pob, phone, office, email, department, role_of_course, current_address, photo)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     await db.query(query, [
-      id, password, first_name, last_name, khmer_name || null, 
-      gender || null, dob || null, pob || null, phone || null, office || null, email || null, current_address || null
+      id, 
+      password, 
+      first_name, 
+      last_name, 
+      khmer_name || null, 
+      gender || null, 
+      dob || null, 
+      pob || null, 
+      phone || null, 
+      office || null, 
+      email || null, 
+      department || null, 
+      finalRoleOfCourse, 
+      current_address || null, 
+      photo || ''
     ]);
 
     res.status(201).json({ success: true, message: 'Teacher added successfully' });
@@ -330,34 +459,51 @@ app.post('/api/teachers', async (req, res) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Teacher ID already exists in the database.' });
     }
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
-// Update Teacher
+// Update Teacher (Supports roleOfCourse/role_of_course mapping without missing column errors)
 app.put('/api/teachers/:id', async (req, res) => {
   try {
     const teacherId = req.params.id;
     const { 
       password, first_name, last_name, khmer_name, 
-      gender, dob, pob, phone, office, email, current_address 
+      gender, dob, pob, phone, office, email, department, 
+      roleOfCourse, role_of_course, 
+      current_address, photo 
     } = req.body;
+
+    const finalRoleOfCourse = role_of_course || roleOfCourse || null;
 
     const query = `
       UPDATE teachers 
-      SET password = ?, first_name = ?, last_name = ?, khmer_name = ?, gender = ?, dob = ?, pob = ?, phone = ?, office = ?, email = ?, current_address = ?
+      SET password = ?, first_name = ?, last_name = ?, khmer_name = ?, gender = ?, dob = ?, pob = ?, phone = ?, office = ?, email = ?, department = ?, role_of_course = ?, current_address = ?, photo = ?
       WHERE id = ?
     `;
 
     await db.query(query, [
-      password, first_name, last_name, khmer_name || null, 
-      gender || null, dob || null, pob || null, phone || null, office || null, email || null, current_address || null, teacherId
+      password, 
+      first_name, 
+      last_name, 
+      khmer_name || null, 
+      gender || null, 
+      dob || null, 
+      pob || null, 
+      phone || null, 
+      office || null, 
+      email || null, 
+      department || null, 
+      finalRoleOfCourse, 
+      current_address || null, 
+      photo || '', 
+      teacherId
     ]);
 
     res.json({ success: true, message: 'Teacher updated successfully' });
   } catch (error) {
     console.error('Error updating teacher:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -369,7 +515,7 @@ app.delete('/api/teachers/:id', async (req, res) => {
     res.json({ success: true, message: 'Teacher deleted successfully' });
   } catch (error) {
     console.error('Error deleting teacher:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -389,7 +535,7 @@ app.get('/api/classes', async (req, res) => {
     res.json(rows);
   } catch (error) {
     console.error('Error fetching classes:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -423,7 +569,7 @@ app.post('/api/classes', async (req, res) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Section code already exists in the database.' });
     }
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -456,7 +602,7 @@ app.put('/api/classes/:id', async (req, res) => {
     res.json({ success: true, message: 'Class section updated successfully' });
   } catch (error) {
     console.error('Error updating class section:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -473,7 +619,7 @@ app.delete('/api/classes/:id', async (req, res) => {
     res.json({ success: true, message: 'Class section deleted successfully' });
   } catch (error) {
     console.error('Error deleting class section:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -482,18 +628,22 @@ app.delete('/api/classes/:id', async (req, res) => {
 // COURSES ENDPOINTS
 // ==========================================
 
-// Get All Courses Catalog
+// Get All Courses Catalog (Includes teacher's role_of_course as teacher_role)
 app.get('/api/courses', async (req, res) => {
   try {
     const [rows] = await db.query(`
-      SELECT courses.*, teachers.first_name AS instructor_first, teachers.last_name AS instructor_last 
+      SELECT 
+        courses.*, 
+        teachers.role_of_course AS teacher_role, 
+        teachers.first_name AS instructor_first, 
+        teachers.last_name AS instructor_last 
       FROM courses 
       LEFT JOIN teachers ON courses.instructor_id = teachers.id
     `);
     res.json(rows);
   } catch (error) {
     console.error('Error fetching courses:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -507,6 +657,8 @@ app.post('/api/courses', async (req, res) => {
       lecture_hours,
       lab_hours,
       instructor_id,
+      role_of_course,
+      roleOfCourse,
       year,
       semester
     } = req.body;
@@ -515,9 +667,11 @@ app.post('/api/courses', async (req, res) => {
       return res.status(400).json({ error: 'Course ID and Course Name are required.' });
     }
 
+    const finalRole = role_of_course || roleOfCourse || null;
+
     const query = `
-      INSERT INTO courses (course_id, course_name, credit, lecture_hours, lab_hours, instructor_id, year, semester)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO courses (course_id, course_name, credit, lecture_hours, lab_hours, instructor_id, role_of_course, year, semester)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
 
     await db.query(query, [
@@ -527,6 +681,7 @@ app.post('/api/courses', async (req, res) => {
       lecture_hours || 0,
       lab_hours || 0,
       instructor_id || null,
+      finalRole,
       year || 1,
       semester || 1
     ]);
@@ -537,7 +692,7 @@ app.post('/api/courses', async (req, res) => {
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ error: 'Course ID already exists.' });
     }
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -552,15 +707,19 @@ app.put('/api/courses/:id', async (req, res) => {
       lecture_hours,
       lab_hours,
       instructor_id,
+      role_of_course,
+      roleOfCourse,
       year,
       semester
     } = req.body;
+
+    const finalRole = role_of_course || roleOfCourse || null;
 
     const query = `
       UPDATE courses SET 
         course_id = ?, course_name = ?, credit = ?, 
         lecture_hours = ?, lab_hours = ?, instructor_id = ?, 
-        year = ?, semester = ?
+        role_of_course = ?, year = ?, semester = ?
       WHERE course_id = ?
     `;
 
@@ -571,6 +730,7 @@ app.put('/api/courses/:id', async (req, res) => {
       lecture_hours || 0,
       lab_hours || 0,
       instructor_id || null,
+      finalRole,
       year || 1,
       semester || 1,
       courseId
@@ -583,7 +743,7 @@ app.put('/api/courses/:id', async (req, res) => {
     res.json({ success: true, message: 'Course updated successfully' });
   } catch (error) {
     console.error('Error updating course:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -600,7 +760,7 @@ app.delete('/api/courses/:id', async (req, res) => {
     res.json({ success: true, message: 'Course deleted successfully' });
   } catch (error) {
     console.error('Error deleting course:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -642,7 +802,7 @@ app.post('/api/auth/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Login error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -679,7 +839,7 @@ app.post('/api/auth/admin/login', async (req, res) => {
     });
   } catch (error) {
     console.error('Admin login error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
 
@@ -712,15 +872,15 @@ app.post('/api/auth/teacher/login', async (req, res) => {
         khmerName: teacher.khmer_name,
         role: 'Lecturer',
         office: teacher.office,
-        gender: teacher.gender
+        gender: teacher.gender,
+        roleOfCourse: teacher.role_of_course // <--- Added to pass role data to the frontend session
       }
     });
   } catch (error) {
     console.error('Teacher login error:', error);
-    res.status(500).json({ error: 'Internal Server Error' });
+    res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
-
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`SMS Backend Server running on http://localhost:${PORT}`);
